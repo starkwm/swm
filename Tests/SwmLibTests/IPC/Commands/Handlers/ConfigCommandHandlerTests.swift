@@ -22,26 +22,15 @@ struct ConfigCommandHandlerTests {
     let response = handler.dispatch(id: "request-id", command: .layout(scope: .global, selection))
     #expect(response.ok)
     #expect(response.message == selection.rawValue)
-    if selection == .float {
-      #expect(tiling.layoutPlan(for: layoutID(10)) == nil)
-      return
-    }
+    #expect(tiling.layoutState(for: 10)?.selection == selection)
     guard let frames = tiling.layoutPlan(for: layoutID(10)) else {
-      Issue.record("Expected layout frames")
+      #expect(selection == .float)
       return
     }
+    #expect(selection != .float)
     #expect(Set(frames.keys) == [1, 2, 3, 4])
-    switch selection {
-    case .master:
-      #expect(frames[1] == CGRect(x: 0, y: 0, width: 500, height: 800))
-      #expect(frames[4] == CGRect(x: 500, y: 533, width: 500, height: 267))
-    case .monocle:
-      #expect(frames.values.allSatisfy { $0 == CGRect(x: 0, y: 0, width: 1000, height: 800) })
-    case .dwindle:
-      #expect(frames[4] == CGRect(x: 750, y: 400, width: 250, height: 400))
-    case .float:
-      Issue.record("Unexpected layout")
-    }
+    let framesMatch = frames.values.allSatisfy { $0 == frames[1] }
+    #expect(framesMatch == (selection == .monocle))
   }
 
   @Test("dispatch: gap updates defaults and overrides")

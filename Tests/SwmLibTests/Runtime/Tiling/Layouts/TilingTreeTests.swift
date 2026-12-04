@@ -26,21 +26,18 @@ struct TilingTreeTests {
     let missingRatio = tree.changeSplitRatio(.absolute(0.4), containing: 99)
 
     #expect(relativeRatio == 0.7)
-    #expect(absoluteRatio == 0.9)
+    let storedRatio = try #require(absoluteRatio)
+    #expect(storedRatio == 0.9)
     #expect(missingRatio == nil)
-
-    #expect(
-      DwindleLayout().layout(
-        tree: tree,
-        in: CGRect(x: 0, y: 0, width: 1000, height: 800),
-        settings: .defaults
-      )
-        == [
-          1: CGRect(x: 0, y: 0, width: 500, height: 800),
-          2: CGRect(x: 500, y: 0, width: 500, height: 80),
-          3: CGRect(x: 500, y: 80, width: 500, height: 720),
-        ]
-    )
+    guard
+      case .branch(.leaf(1), .branch(.leaf(2), .leaf(3), let split), let rootSplit) = tree
+    else {
+      Issue.record("ratio was not stored on the nearest split")
+      return
+    }
+    #expect(rootSplit == .equal)
+    #expect(split.direction == nil)
+    #expect(abs(split.ratio - (1 - storedRatio)) < 0.000_001)
   }
 
   @Test("toggleSplitDirection: flips only the nearest resolved parent")

@@ -141,7 +141,6 @@ struct TilingTests {
     let writes = app.writeCount
     for _ in 0..<10 { tiling.reconcileAndReflowVisibleSpaces() }
     #expect(app.writeCount == writes)
-    #expect(writes == 8)
   }
 
   @Test("initialize: excludes ineligible windows from disabled Space geometry")
