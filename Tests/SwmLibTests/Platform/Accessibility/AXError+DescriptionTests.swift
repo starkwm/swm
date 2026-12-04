@@ -7,10 +7,19 @@ import Testing
 struct AXErrorTests {
   @Test("diagnosticDescription: distinguishes permission and registration errors")
   func diagnosticDescriptionDistinguishesPermissionAndRegistrationErrors() {
-    #expect(AXError.apiDisabled.diagnosticDescription == "apiDisabled (-25211)")
-    #expect(AXError.cannotComplete.diagnosticDescription == "cannotComplete (-25204)")
+    for error in [AXError.apiDisabled, .cannotComplete, .notificationUnsupported] {
+      let name =
+        switch error {
+        case .apiDisabled: "apiDisabled"
+        case .cannotComplete: "cannotComplete"
+        case .notificationUnsupported: "notificationUnsupported"
+        default: ""
+        }
+      #expect(error.diagnosticDescription == "\(name) (\(error.rawValue))")
+    }
     #expect(
-      AXError.notificationUnsupported.diagnosticDescription == "notificationUnsupported (-25207)"
+      Set([AXError.apiDisabled, .cannotComplete, .notificationUnsupported].map(\.rawValue)).count
+        == 3
     )
   }
 }

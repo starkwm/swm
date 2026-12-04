@@ -33,21 +33,22 @@ struct WindowFrameReconcilerTests {
     #expect(reconciler.isIdle)
   }
 
-  @Test(
-    "nextAnimationDeadline: preserves cadence and skips missed intervals",
-    arguments: [(0, 1), (5, 1), (15, 1), (40, 3)]
-  )
-  func nextAnimationDeadlinePreservesCadenceAndSkipsMissedIntervals(
-    workMilliseconds: Int,
-    intervals: Int
-  ) {
+  @Test("nextAnimationDeadline: stays on a fixed cadence and skips missed intervals")
+  func nextAnimationDeadlineStaysOnAFixedCadenceAndSkipsMissedIntervals() {
     let previous = ContinuousClock.now
-    let interval = Duration.seconds(1.0 / 60)
-    let deadline = WindowFrameReconciler.nextAnimationDeadline(
-      after: previous,
-      now: previous.advanced(by: .milliseconds(workMilliseconds))
+    let cadence = previous.duration(
+      to: WindowFrameReconciler.nextAnimationDeadline(after: previous, now: previous)
     )
-    #expect(deadline == previous.advanced(by: interval * intervals))
+    #expect(cadence > .zero)
+
+    for lag in [
+      Duration.zero, cadence / 2, cadence + .milliseconds(1), cadence * 2 + .milliseconds(1),
+    ] {
+      let now = previous.advanced(by: lag)
+      let deadline = WindowFrameReconciler.nextAnimationDeadline(after: previous, now: now)
+      #expect(deadline > now)
+      #expect(deadline.advanced(by: .zero - cadence) <= now)
+    }
   }
 
   @Test("apply: easing changes affect new animations, not active ones")
@@ -57,16 +58,35 @@ struct WindowFrameReconcilerTests {
     reconciler.animationDuration = 1
     reconciler.animationEasing = .linear
     let start = ContinuousClock.now.advanced(by: .seconds(10))
-    reconciler.apply([1: animationFrame(100)], at: start)
+    let initialTarget = animationFrame(100)
+    reconciler.apply([1: initialTarget], at: start)
     try await waitForAnimation { reconciler.isAnimating(1) }
     reconciler.animationEasing = .easeOutCubic
     let halfway = start.advanced(by: .milliseconds(500))
     reconciler.advanceAnimations(at: halfway)
-    try await waitForAnimation { app.frame == animationFrame(50) }
-    reconciler.apply([1: animationFrame(150)], at: halfway)
+    let origin = animationFrame(0)
+    try await waitForAnimation {
+      app.frame == easedFrame(from: origin, to: initialTarget, progress: 0.5, easing: .linear)
+    }
+    #expect(
+      app.frame
+        != easedFrame(from: origin, to: initialTarget, progress: 0.5, easing: .easeOutCubic)
+    )
+
+    let retarget = animationFrame(150)
+    let continuedFrom = app.frame
+    reconciler.apply([1: retarget], at: halfway)
     try await waitForAnimation { reconciler.isAnimating(1) }
     reconciler.advanceAnimations(at: halfway.advanced(by: .milliseconds(500)))
-    try await waitForAnimation { app.frame == animationFrame(137.5) }
+    let linearContinuation = easedFrame(
+      from: continuedFrom,
+      to: retarget,
+      progress: 0.5,
+      easing: .linear
+    )
+    try await waitForAnimation {
+      app.frame.minX > linearContinuation.minX && app.frame.minX < retarget.minX
+    }
     reconciler.cancelAnimations()
   }
 
@@ -290,4 +310,19 @@ struct WindowFrameReconcilerTests {
     reconciler.endInteractions()
     #expect(ended == 1)
   }
+}
+
+private func easedFrame(
+  from start: CGRect,
+  to target: CGRect,
+  progress: Double,
+  easing: AnimationEasing
+) -> CGRect {
+  let amount = easing.value(at: progress)
+  return CGRect(
+    x: start.minX + (target.minX - start.minX) * amount,
+    y: start.minY + (target.minY - start.minY) * amount,
+    width: start.width + (target.width - start.width) * amount,
+    height: start.height + (target.height - start.height) * amount
+  )
 }

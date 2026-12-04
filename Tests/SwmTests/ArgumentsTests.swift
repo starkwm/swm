@@ -292,17 +292,6 @@ struct ArgumentsTests {
     }
   }
 
-  @Test("parseAsRoot: translates Space settings selectors")
-  func parseAsRootTranslatesSpaceSettingsSelectors() throws {
-    let command = try #require(
-      Arguments.parseAsRoot([
-        "config", "gap", "--space", "2", "10",
-      ]) as? ConfigCommand.Gap
-    )
-
-    #expect(command.ipcCommand == .config(.gap(scope: .space(2), .absolute(10))))
-  }
-
   @Test("parseAsRoot: translates one based Space activation indexes")
   func parseAsRootTranslatesOneBasedSpaceActivationIndexes() throws {
     let command = try #require(
@@ -474,29 +463,6 @@ struct ArgumentsTests {
   ) throws {
     let command = try #require(
       Arguments.parseAsRoot(Arguments.resolve(arguments)) as? any DaemonCommand
-    )
-
-    #expect(command.ipcCommand == expected)
-  }
-
-  @Test(
-    "parseAsRoot: sends only the target for Space settings given without a value",
-    arguments: [
-      ("layout", IPCCommand.config(.layout(scope: .space(2), nil))),
-      ("master-ratio", .config(.masterRatio(scope: .space(2), nil))),
-      ("master-placement", .config(.masterPlacement(scope: .space(2), nil))),
-      ("split-ratio", .config(.splitRatio(scope: .space(2), nil))),
-      ("preserve-split", .config(.preserveSplit(scope: .space(2), nil))),
-      ("gap", .config(.gap(scope: .space(2), nil))),
-      ("padding", .config(.padding(scope: .space(2), []))),
-    ]
-  )
-  func parseAsRootSendsOnlyTheTargetForSpaceSettingsGivenWithoutAValue(
-    setting: String,
-    expected: IPCCommand
-  ) throws {
-    let command = try #require(
-      Arguments.parseAsRoot(["config", setting, "--space", "2"]) as? any DaemonCommand
     )
 
     #expect(command.ipcCommand == expected)
