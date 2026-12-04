@@ -15,10 +15,6 @@ private func displayReconfigurationCallback(
 
 @MainActor
 public final class Displays {
-  var currentActiveDisplayID: String? {
-    activeDisplay.current
-  }
-
   var lastActiveDisplayID: String? {
     activeDisplay.last
   }
