@@ -5,16 +5,19 @@ import Testing
 @Suite("DiscoveryRetryPolicy")
 struct DiscoveryRetryPolicyTests {
   @Test("delay: doubles up to the maximum and ends after the last retry")
-  func delayDoublesUpToTheMaximumAndEndsAfterTheLastRetry() {
+  func delayDoublesUpToTheMaximumAndEndsAfterTheLastRetry() throws {
     let policy = DiscoveryRetryPolicy.standard
-    let delays = (0..<policy.maximumRetries).map { policy.delay(afterRetries: $0) }
+    var previous = try #require(policy.delay(afterRetries: 0))
+    #expect(previous == policy.initialDelay)
+    #expect(previous <= policy.maximumDelay)
 
-    #expect(
-      delays
-        == [100, 200, 400, 800, 1_600, 3_200, 5_000, 5_000, 5_000, 5_000].map {
-          Duration.milliseconds($0)
-        }
-    )
+    for retry in 1..<policy.maximumRetries {
+      let delay = try #require(policy.delay(afterRetries: retry))
+      #expect(delay <= policy.maximumDelay)
+      #expect(delay == min(previous * 2, policy.maximumDelay))
+      previous = delay
+    }
+
     #expect(policy.delay(afterRetries: policy.maximumRetries) == nil)
   }
 }

@@ -3,14 +3,6 @@ struct IPCCommandError: Error, Equatable, CustomStringConvertible {
     IPCCommandError(message: message, errorCode: .invalidRequest)
   }
 
-  static func invalidValue(
-    _ context: String,
-    _ value: String,
-    expected: String
-  ) -> IPCCommandError {
-    .invalidRequest("invalid \(context) value: \(value); expected \(expected)")
-  }
-
   static func unsupportedCommand(_ message: String) -> IPCCommandError {
     IPCCommandError(message: message, errorCode: .unsupportedCommand)
   }
