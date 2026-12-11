@@ -25,7 +25,7 @@ public final class Processes {
     }
   }
 
-  public func observe() -> Result<Void, ProcessesError> {
+  public func observe() -> Result<Void, ObservationError> {
     addRunningProcesses()
 
     let eventTypes = [
@@ -53,7 +53,7 @@ public final class Processes {
     )
 
     return result == noErr
-      ? .success(()) : .failure(.accessFailed("failed to install event handler"))
+      ? .success(()) : .failure(ObservationError(description: "failed to install event handler"))
   }
 
   func all() -> [Process] {
@@ -132,16 +132,5 @@ public final class Processes {
     guard let process = processes[psn.lowLongOfPSN] else { return }
 
     Events.shared.post(.application(.frontSwitched(process)))
-  }
-}
-
-public enum ProcessesError: Error, CustomStringConvertible {
-  case accessFailed(String)
-
-  public var description: String {
-    switch self {
-    case .accessFailed(let message):
-      return message
-    }
   }
 }
