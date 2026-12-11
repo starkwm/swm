@@ -25,14 +25,15 @@ public final class Displays {
     activeDisplay = TrackedState(current: Spaces.active().flatMap(Spaces.display(for:)))
   }
 
-  public func observe() -> Result<Void, DisplaysError> {
+  public func observe() -> Result<Void, ObservationError> {
     let result = CGDisplayRegisterReconfigurationCallback(
       displayReconfigurationCallback,
       Unmanaged.passUnretained(self).toOpaque()
     )
 
     return result == .success
-      ? .success(()) : .failure(.accessFailed("failed to register display callback: \(result)"))
+      ? .success(())
+      : .failure(ObservationError(description: "failed to register display callback: \(result)"))
   }
 
   func activeDisplayDidChange() {
@@ -58,17 +59,6 @@ public final class Displays {
 
     if flags.contains(.desktopShapeChangedFlag) {
       Events.shared.post(.display(.resized(displayID)))
-    }
-  }
-}
-
-public enum DisplaysError: Error, CustomStringConvertible {
-  case accessFailed(String)
-
-  public var description: String {
-    switch self {
-    case .accessFailed(let message):
-      return message
     }
   }
 }
