@@ -11,8 +11,8 @@ private let processIgnoreList = [
 ]
 
 @MainActor
-public final class Process: @MainActor CustomStringConvertible {
-  public var description: String {
+final class Process: @MainActor CustomStringConvertible {
+  var description: String {
     "<Process pid: \(pid), name: \(name)>"
   }
 
