@@ -56,7 +56,7 @@ public final class Processes {
       ? .success(()) : .failure(.accessFailed("failed to install event handler"))
   }
 
-  public func all() -> [Process] {
+  func all() -> [Process] {
     Array(processes.values)
   }
 
