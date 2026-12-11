@@ -27,10 +27,4 @@ struct IPCRequestTests {
     #expect(json.contains(#""transaction":"token""#))
     #expect(try JSONDecoder().decode(IPCRequest.self, from: Data(json.utf8)) == request)
   }
-
-  private func wireJSON(_ value: some Encodable) throws -> String {
-    let encoder = JSONEncoder()
-    encoder.outputFormatting = [.sortedKeys]
-    return String(decoding: try encoder.encode(value), as: UTF8.self)
-  }
 }

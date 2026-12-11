@@ -22,10 +22,4 @@ struct IPCResponseTests {
         == #"{"errorCode":"invalidRequest","id":"request-id","message":"invalid message","ok":false}"#
     )
   }
-
-  private func wireJSON(_ value: some Encodable) throws -> String {
-    let encoder = JSONEncoder()
-    encoder.outputFormatting = [.sortedKeys]
-    return String(decoding: try encoder.encode(value), as: UTF8.self)
-  }
 }
