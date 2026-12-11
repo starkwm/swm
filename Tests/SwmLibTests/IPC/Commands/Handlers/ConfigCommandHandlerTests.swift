@@ -98,26 +98,7 @@ struct ConfigCommandHandlerTests {
   func dispatchAppliesMasterControlsAndSplitPreservationToGeometry() {
     let spaces = Spaces(activeSpaceID: nil)
     var bounds = CGRect(x: 0, y: 0, width: 1000, height: 800)
-    let tiling = Tiling(
-      snapshot: {
-        TilingReconciliationSnapshot(
-          windows: [window(id: 1), window(id: 2)],
-          topology: SpaceTopology(
-            spacesByID: [10: SpaceTopologyDescriptor(id: 10, displayID: "display", type: .normal)],
-            visibleSpaceIDByDisplayID: ["display": 10],
-            spaceIDsByWindowID: [1: [10], 2: [10]],
-            displaysByID: ["display": SpaceTopologyDisplay(visibleFrame: bounds)]
-          )
-        )
-      },
-      spaces: spaces
-    )
-    tiling.initialize()
-    let handler = ConfigCommandHandler(
-      windows: Windows(workspace: Workspace(), focusedWindowID: nil),
-      spaces: spaces,
-      tiling: tiling
-    )
+    let (tiling, handler) = layoutFixture(spaces: spaces, spaceID: 10, bounds: { bounds })
     #expect(handler.dispatch(id: "request-id", command: .layout(scope: .global, .master)).ok)
     #expect(
       handler.dispatch(id: "request-id", command: .masterRatio(scope: .global, .absolute(0.65))).ok
@@ -354,26 +335,7 @@ struct ConfigCommandHandlerTests {
   func dispatchUpdatesSpaceLayoutControls() {
     let spaces = Spaces(activeSpaceID: 42)
     var bounds = CGRect(x: 0, y: 0, width: 1000, height: 800)
-    let tiling = Tiling(
-      snapshot: {
-        TilingReconciliationSnapshot(
-          windows: [window(id: 1), window(id: 2)],
-          topology: SpaceTopology(
-            spacesByID: [42: SpaceTopologyDescriptor(id: 42, displayID: "display", type: .normal)],
-            visibleSpaceIDByDisplayID: ["display": 42],
-            spaceIDsByWindowID: [1: [42], 2: [42]],
-            displaysByID: ["display": SpaceTopologyDisplay(visibleFrame: bounds)]
-          )
-        )
-      },
-      spaces: spaces
-    )
-    tiling.initialize()
-    let handler = ConfigCommandHandler(
-      windows: Windows(workspace: Workspace(), focusedWindowID: nil),
-      spaces: spaces,
-      tiling: tiling
-    )
+    let (tiling, handler) = layoutFixture(spaces: spaces, spaceID: 42, bounds: { bounds })
 
     let ratio = handler.dispatch(
       id: "request-id",
@@ -440,30 +402,7 @@ struct ConfigCommandHandlerTests {
   func dispatchRebalancesDwindleSplitsAndUsesTheRatioForNewSplits() {
     let spaces = Spaces(activeSpaceID: 42)
     var windowIDs: [CGWindowID] = [1, 2]
-    let tiling = Tiling(
-      snapshot: {
-        TilingReconciliationSnapshot(
-          windows: windowIDs.map { window(id: $0) },
-          topology: SpaceTopology(
-            spacesByID: [42: SpaceTopologyDescriptor(id: 42, displayID: "display", type: .normal)],
-            visibleSpaceIDByDisplayID: ["display": 42],
-            spaceIDsByWindowID: Dictionary(uniqueKeysWithValues: windowIDs.map { ($0, [42]) }),
-            displaysByID: [
-              "display": SpaceTopologyDisplay(
-                visibleFrame: CGRect(x: 0, y: 0, width: 1000, height: 800)
-              )
-            ]
-          )
-        )
-      },
-      spaces: spaces
-    )
-    tiling.initialize()
-    let handler = ConfigCommandHandler(
-      windows: Windows(workspace: Workspace(), focusedWindowID: nil),
-      spaces: spaces,
-      tiling: tiling
-    )
+    let (tiling, handler) = layoutFixture(spaces: spaces, spaceID: 42, windowIDs: { windowIDs })
     #expect(handler.dispatch(id: "request-id", command: .layout(scope: .currentSpace, .dwindle)).ok)
 
     #expect(
@@ -729,6 +668,38 @@ struct ConfigCommandHandlerTests {
     #expect(spaces.settings(for: 11).gap == 10)
     #expect(tiling.layoutState(for: 11)?.selection == .master)
     #expect(spaces.currentActiveSpaceID == 11)
+  }
+
+  private func layoutFixture(
+    spaces: Spaces,
+    spaceID: UInt64,
+    bounds: @escaping () -> CGRect = { CGRect(x: 0, y: 0, width: 1000, height: 800) },
+    windowIDs: @escaping () -> [CGWindowID] = { [1, 2] }
+  ) -> (Tiling, ConfigCommandHandler) {
+    let tiling = Tiling(
+      snapshot: {
+        let ids = windowIDs()
+        return TilingReconciliationSnapshot(
+          windows: ids.map { window(id: $0) },
+          topology: SpaceTopology(
+            spacesByID: [
+              spaceID: SpaceTopologyDescriptor(id: spaceID, displayID: "display", type: .normal)
+            ],
+            visibleSpaceIDByDisplayID: ["display": spaceID],
+            spaceIDsByWindowID: Dictionary(uniqueKeysWithValues: ids.map { ($0, [spaceID]) }),
+            displaysByID: ["display": SpaceTopologyDisplay(visibleFrame: bounds())]
+          )
+        )
+      },
+      spaces: spaces
+    )
+    tiling.initialize()
+    let handler = ConfigCommandHandler(
+      windows: Windows(workspace: Workspace(), focusedWindowID: nil),
+      spaces: spaces,
+      tiling: tiling
+    )
+    return (tiling, handler)
   }
 
   private func layoutID(_ spaceID: UInt64) -> TilingLayoutID {
