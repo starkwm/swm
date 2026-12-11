@@ -12,13 +12,14 @@ struct IPCCommandDispatcher {
     spaces: Spaces,
     displays: Displays,
     tiling: Tiling,
+    reload: ConfigReload? = nil,
     activateSpace: ((Int) async throws -> Void)? = nil
   ) {
     self.windows = windows
     self.spaces = spaces
     self.displays = displays
     self.tiling = tiling
-    self.reload = ConfigReload(tiling: tiling, spaces: spaces, windows: windows)
+    self.reload = reload ?? ConfigReload(tiling: tiling, spaces: spaces, windows: windows)
     self.activateSpace =
       activateSpace ?? { index in
         try await Self.defaultActivateSpace(
