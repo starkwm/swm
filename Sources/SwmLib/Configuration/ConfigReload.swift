@@ -36,21 +36,18 @@ final class ConfigReload {
   private let spaces: Spaces
   private let windows: Windows
   private let watchProcess: ProcessWatcher
-  private let makeToken: () -> String
   private var transaction: Transaction?
 
   init(
     tiling: Tiling,
     spaces: Spaces,
     windows: Windows,
-    watchProcess: @escaping ProcessWatcher = { watchExit(of: $0, onExit: $1) },
-    makeToken: @escaping () -> String = { UUID().uuidString }
+    watchProcess: @escaping ProcessWatcher = { watchExit(of: $0, onExit: $1) }
   ) {
     self.tiling = tiling
     self.spaces = spaces
     self.windows = windows
     self.watchProcess = watchProcess
-    self.makeToken = makeToken
   }
 
   func begin(processID: pid_t) throws -> String {
@@ -58,7 +55,7 @@ final class ConfigReload {
       throw IPCCommandError.invalidRequest("a configuration reload is already in progress")
     }
 
-    let token = makeToken()
+    let token = UUID().uuidString
     guard
       let stopWatching = watchProcess(processID, { [weak self] in self?.abandon(token: token) })
     else {
