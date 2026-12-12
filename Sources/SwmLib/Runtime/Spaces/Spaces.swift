@@ -128,13 +128,10 @@ public final class Spaces {
     }
   }
 
-  func updateAllSettings(_ transform: (inout SpaceSettings) throws -> Void) rethrows {
-    try transform(&defaultSettings)
-
-    settingsBySpaceID = try settingsBySpaceID.mapValues { currentSettings in
-      var settings = currentSettings
-      try transform(&settings)
-      return settings
+  func updateAllSettings(_ transform: (inout SpaceSettings) -> Void) {
+    transform(&defaultSettings)
+    for id in settingsBySpaceID.keys {
+      transform(&settingsBySpaceID[id, default: defaultSettings])
     }
   }
 
@@ -151,27 +148,11 @@ public final class Spaces {
     settingsBySpaceID = settingsBySpaceID.filter { spaceIDs.contains($0.key) }
   }
 
-  @discardableResult
-  func setPadding(_ padding: SpacePadding, for spaceID: UInt64) -> SpaceSettings {
-    update(spaceID) { settings in
-      settings.padding = padding.clamped()
-    }
+  func setPadding(_ padding: SpacePadding, for spaceID: UInt64) {
+    settingsBySpaceID[spaceID, default: defaultSettings].padding = padding
   }
 
-  @discardableResult
-  func setGap(_ gap: Int, for spaceID: UInt64) -> SpaceSettings {
-    update(spaceID) { settings in
-      settings.gap = max(0, gap)
-    }
-  }
-
-  private func update(
-    _ spaceID: UInt64,
-    transform: (inout SpaceSettings) throws -> Void
-  ) rethrows -> SpaceSettings {
-    var settings = settingsBySpaceID[spaceID] ?? defaultSettings
-    try transform(&settings)
-    settingsBySpaceID[spaceID] = settings
-    return settings
+  func setGap(_ gap: Int, for spaceID: UInt64) {
+    settingsBySpaceID[spaceID, default: defaultSettings].gap = max(0, gap)
   }
 }
