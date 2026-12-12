@@ -29,18 +29,6 @@ final class QueryResolver {
     self.windowProvider = windowProvider
   }
 
-  convenience init(
-    displays: [DisplaySerializer],
-    spaces: [SpaceSerializer],
-    windows: [WindowSerializer]
-  ) {
-    self.init(
-      displayProvider: { displays },
-      spaceProvider: { spaces },
-      windowProvider: { windows }
-    )
-  }
-
   func displays(for selection: QuerySelection) -> QueryResult<DisplaySerializer> {
     switch selection {
     case .none:

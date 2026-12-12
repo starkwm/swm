@@ -17,7 +17,7 @@ struct WindowSerializerTests {
       role: nil,
       subrole: nil,
       display: 1,
-      space: 0,
+      space: 1,
       layer: nil,
       canMove: nil,
       canResize: nil,
@@ -44,7 +44,7 @@ struct WindowSerializerTests {
     #expect(object["has-focus"] is NSNull)
     #expect(object["has-ax-reference"] as? Bool == false)
     #expect(object["display"] as? Int == 1)
-    #expect(object["space"] as? Int == 0)
+    #expect(object["space"] as? Int == 1)
     #expect(object["is-native-fullscreen"] as? Bool == false)
     #expect(object["is-visible"] as? Bool == false)
     #expect(object["is-minimized"] as? Bool == false)

@@ -183,8 +183,8 @@ struct DaemonTests {
         id: request.id,
         payload: SpaceSerializer(
           id: UInt64.max,
-          index: 0,
-          type: "user",
+          index: 1,
+          type: "normal",
           displays: [1, 2],
           windows: emptyWindows ? [] : [42],
           hasFocus: true,
@@ -199,7 +199,7 @@ struct DaemonTests {
     let windowsJSON = emptyWindows ? "[]" : "[42]"
     #expect(
       response.message
-        == #"{"displays":[1,2],"has-focus":true,"id":18446744073709551615,"index":0,"is-native-fullscreen":false,"is-visible":true,"type":"user","windows":\#(windowsJSON)}"#
+        == #"{"displays":[1,2],"has-focus":true,"id":18446744073709551615,"index":1,"is-native-fullscreen":false,"is-visible":true,"type":"normal","windows":\#(windowsJSON)}"#
     )
   }
 
@@ -217,7 +217,7 @@ struct DaemonTests {
         role: "AXWindow",
         subrole: "AXStandardWindow",
         display: 1,
-        space: 0,
+        space: 1,
         layer: 0,
         canMove: true,
         canResize: true,
@@ -379,7 +379,7 @@ struct DaemonTests {
     daemon.shutdown()
 
     var cancellations = cancelled.makeAsyncIterator()
-    let signal = await cancellations.next()
+    let signal: Void? = await cancellations.next()
 
     try #require(signal != nil)
 
