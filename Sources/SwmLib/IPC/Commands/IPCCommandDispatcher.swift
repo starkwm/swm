@@ -34,11 +34,12 @@ struct IPCCommandDispatcher {
   func dispatch(_ request: IPCRequest) async -> IPCResponse {
     switch request.command {
     case .query(let kind, let selection):
-      return QueryCommandHandler(windows: windows, tiling: tiling).dispatch(
-        id: request.id,
-        kind: kind,
-        selection: selection
-      )
+      return QueryCommandHandler(resolver: QueryResolver(windows: windows, tiling: tiling))
+        .dispatch(
+          id: request.id,
+          kind: kind,
+          selection: selection
+        )
 
     case .spaceActivate(let index):
       return await IPCCommandError.catching(id: request.id) {

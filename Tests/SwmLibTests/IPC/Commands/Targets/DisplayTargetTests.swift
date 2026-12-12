@@ -52,6 +52,36 @@ struct DisplayTargetTests {
     #expect(resolve(target, from: source) == expected)
   }
 
+  @Test(
+    "dispatch: focuses an empty display at its center and reports failure",
+    arguments: [true, false])
+  @MainActor
+  func focusEmptyDisplay(succeeds: Bool) {
+    var cursor: CGPoint?
+    var focus: CGPoint?
+    let handler = DisplayCommandHandler(
+      screens: displays, sourceID: "centre", recentID: nil, mouseLocation: nil,
+      frontmostWindow: { _ in nil },
+      warpCursor: { cursor = $0 },
+      focusAtPoint: { point in
+        focus = point
+        return succeeds
+      }
+    )
+    let current = handler.dispatch(id: "same", target: .cyclic(.index(2)))
+    #expect(current == .acknowledged(id: "same"))
+    #expect(cursor == nil && focus == nil)
+
+    let result = handler.dispatch(id: "left", target: .first)
+    #expect(cursor == CGPoint(x: -960, y: 540))
+    #expect(focus == cursor)
+    if succeeds {
+      #expect(result == .acknowledged(id: "left"))
+    } else {
+      #expect(result.errorCode == .internalError)
+    }
+  }
+
   @Test("displayID: returns nil when no display matches")
   func displayIDReturnsNilWhenNoDisplayMatches() {
     #expect(resolve(.cyclic(.index(4)), from: "centre") == nil)
