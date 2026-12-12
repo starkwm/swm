@@ -31,25 +31,24 @@ struct ArgumentsTests {
   }
 
   @Test(
-    "resolve: starts the daemon without a subcommand",
+    "parseAsRoot: starts the daemon without a subcommand",
     arguments: [
-      ([], ["start"]),
-      (["--config", "swmrc"], ["start", "--config", "swmrc"]),
-      (["-c", "swmrc"], ["start", "-c", "swmrc"]),
-      (["--log-level=debug"], ["start", "--log-level=debug"]),
-      (["--version"], ["--version"]),
-      (["-v"], ["-v"]),
-      (["help", "window", "focus"], ["help", "window", "focus"]),
-      (["space", "activate", "--", "-1"], ["space", "activate", "--", "-1"]),
-      (["config", "gap", "-2", "--space", "3"], ["config", "gap", "--space", "3", "--", "-2"]),
-      (
-        ["config", "padding", "--space", "current", "--top", "-4"],
-        ["config", "padding", "--space", "current", "--top", "-4", "--"]
-      ),
-    ]
+      ([], nil, LogLevel.info),
+      (["--config", "swmrc"], "swmrc", .info),
+      (["-c", "swmrc"], "swmrc", .info),
+      (["--log-level=debug"], nil, .debug),
+    ] as [([String], String?, LogLevel)]
   )
-  func resolveStartsTheDaemonWithoutASubcommand(arguments: [String], expected: [String]) throws {
-    #expect(try Arguments.resolve(arguments) == expected)
+  func implicitStart(arguments: [String], config: String?, level: LogLevel) throws {
+    let command = try #require(Arguments.parseAsRoot(Arguments.resolve(arguments)) as? StartCommand)
+    #expect(command.config == config)
+    #expect(command.logLevel == level)
+  }
+
+  @Test("parseAsRoot: version flags select the root command", arguments: ["--version", "-v"])
+  func versionFlags(flag: String) throws {
+    let command = try #require(Arguments.parseAsRoot(Arguments.resolve([flag])) as? Arguments)
+    #expect(command.version)
   }
 
   @Test(
@@ -302,9 +301,9 @@ struct ArgumentsTests {
 
   @Test("parseAsRoot: rejects missing and invalid Space activation indexes")
   func parseAsRootRejectsMissingAndInvalidSpaceActivationIndexes() {
-    for args in [[], ["0"], ["-1"], ["next"], ["1", "2"]] {
+    for args in [[], ["0"], ["-1"], ["--", "-1"], ["next"], ["1", "2"]] {
       #expect(throws: (any Error).self) {
-        try Arguments.parseAsRoot(["space", "activate"] + args)
+        try Arguments.parseAsRoot(Arguments.resolve(["space", "activate"] + args))
       }
     }
   }
