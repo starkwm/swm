@@ -153,6 +153,23 @@ struct WindowFrameReconcilerTests {
     #expect(app.frame == animationFrame(100))
   }
 
+  @Test("apply: disabling animation before the initial read callback keeps the final frame")
+  func disablingAnimationWithReadInFlight() async throws {
+    let app = AnimationTestApp(processID: 1)
+    let delivery = AnimationFrameDelivery { _ in app.backend }
+    let reconciler = makeTestReconciler(app, delivery: delivery)
+    reconciler.animationDuration = 1
+    var settled = false
+    reconciler.apply([1: animationFrame(100)]) { _ in settled = true }
+    delivery.waitForPendingOperations(for: 1)
+    reconciler.animationDuration = 0
+
+    try await waitForAnimation { settled }
+    #expect(app.frame == animationFrame(100))
+    app.frame = animationFrame(150)
+    #expect(!reconciler.shouldSuppressNotification(for: 1))
+  }
+
   @Test("apply: stops terminal failures and suppresses delayed feedback")
   func applyStopsTerminalFailuresAndSuppressesDelayedFeedback() async throws {
     let app = AnimationTestApp(processID: 1)
