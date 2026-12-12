@@ -49,9 +49,16 @@ Send commands to the running daemon through command-specific subcommands:
 swm <domain> <command> [arguments]
 ```
 
-The available domains are `window`, `space`, `display`, `config`, `rule`, and `query`. Commands that change state print nothing when they succeed; queries and commands that report a value, such as `swm config master-placement --space current next`, print it to standard output. Errors go to standard error with an `Error:` prefix. Invalid arguments exit with status 64, and failures reported by the daemon exit with status 1. Run `swm --help`, `swm <domain> --help`, or `swm help <domain> <command>` for progressively more specific help.
+The available domains are `window`, `space`, `display`, `config`, `rule`, and `query`. Run `swm --help`, `swm <domain> --help`, or `swm help <domain> <command>` for progressively more specific help.
 
-The daemon cancels a command that runs for more than 4.5 seconds and reports `request timed out and was cancelled`. Cancellation stops the command at its next wait, so changes it already made, such as a submitted Space switch, remain.
+Queries, `swm rule list`, and config commands without a value print their results to standard output. Most changes succeed silently, with these exceptions.
+
+- Setting `animation-easing`, `focus-follows-mouse`, `layout`, `master-placement`, or `preserve-split` prints the selected value. For example, cycling the master placement with `next` prints the resulting side.
+- `swm window float on`, `off`, and `toggle` print `float`, `tile`, and `toggle`, respectively.
+
+Errors go to standard error. The command-line parser exits with status 64 for invalid arguments. A daemon rejection, including a value rejected during daemon validation, or a failure to communicate with the daemon exits with status 1.
+
+After 4.5 seconds the daemon requests cancellation. A command can keep running until it checks for cancellation. If it still succeeds, the daemon returns the success. If it fails after the timeout, the daemon reports `request timed out and was cancelled`. Changes already made, such as a submitted Space switch, remain in effect.
 
 Top-level options:
 
