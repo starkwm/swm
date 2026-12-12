@@ -1,4 +1,4 @@
-struct WindowDiscoveryCursor: Equatable {
+struct WindowDiscoveryCursor {
   static let batchSize = 4_096
   static let maximumTokenID = 0x7fff
 

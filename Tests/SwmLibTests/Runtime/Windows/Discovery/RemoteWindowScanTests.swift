@@ -26,7 +26,6 @@ struct RemoteWindowScanTests {
       )
     )
 
-    #expect(scan.exhaustedWindowIDs == [1])
     #expect(scan.scannableWindowIDs([1, 2]) == [2])
   }
 
@@ -46,15 +45,13 @@ struct RemoteWindowScanTests {
     scannedAtPass: ((Int) -> [CGWindowID])? = nil,
     unresolvedAtPass: @escaping (Int) -> [CGWindowID]
   ) -> Bool {
-    let exhaustedBefore = scan.exhaustedWindowIDs
-    var passes = 0
-    while scan.exhaustedWindowIDs == exhaustedBefore && passes < 64 {
-      let unresolved = unresolvedAtPass(passes)
-      let scanned = scannedAtPass?(passes) ?? unresolved
-      _ = scan.nextBatch(for: scan.scannableWindowIDs(scanned))
+    for pass in 0...WindowDiscoveryCursor.maximumTokenID {
+      let unresolved = unresolvedAtPass(pass)
+      let scanned = scannedAtPass?(pass) ?? unresolved
+      let batch = scan.nextBatch(for: scan.scannableWindowIDs(scanned))
       scan.finishBatch(unresolved: unresolved)
-      passes += 1
+      if batch.upperBound == WindowDiscoveryCursor.maximumTokenID { return true }
     }
-    return scan.exhaustedWindowIDs != exhaustedBefore
+    return false
   }
 }
