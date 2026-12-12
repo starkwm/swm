@@ -243,7 +243,9 @@ final class WindowFrameReconciler {
           target: nil,
           final: false
         ) { [weak self] result in
-          guard let self, self.deliveries[id] === state, state.generation.isValid else { return }
+          guard let self, self.deliveries[id] === state, state.generation.isValid,
+            result.request.sequence == state.sequence
+          else { return }
           guard let frame = result.frame, result.outcome == .read else {
             self.deliveryFailed(id)
             state.batch?.receive(id, verified: false)
