@@ -17,7 +17,9 @@ swm window unminimize <recent|window-id>
 - `recent` focuses the previously focused window, and a window ID focuses that window.
 - `master` focuses the master window for the focused window's layout.
 
-`minimize` and `unminimize` accept `recent` for the previously focused window or a positive window ID. Omit the target to minimize the focused window. `unminimize` requires a target, because a minimized window is never the focused window; right after minimizing, `recent` selects the window that was minimized.
+`minimize` and `unminimize` accept `recent` for the previously focused window or a positive window ID. Omit the target to minimize the focused window. `unminimize` requires a target.
+
+The `recent` selector follows focus history. After you minimize the focused window, it becomes `recent` once swm observes focus move to another window. For a script that immediately restores the same window, save its ID before minimizing and pass that ID to `unminimize`.
 
 ```sh
 swm window minimize
