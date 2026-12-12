@@ -64,29 +64,13 @@ struct WindowFrameReconcilerTests {
     reconciler.animationEasing = .easeOutCubic
     let halfway = start.advanced(by: .milliseconds(500))
     reconciler.advanceAnimations(at: halfway)
-    let origin = animationFrame(0)
-    try await waitForAnimation {
-      app.frame == easedFrame(from: origin, to: initialTarget, progress: 0.5, easing: .linear)
-    }
-    #expect(
-      app.frame
-        != easedFrame(from: origin, to: initialTarget, progress: 0.5, easing: .easeOutCubic)
-    )
+    try await waitForAnimation { app.frame == animationFrame(50) }
 
     let retarget = animationFrame(150)
-    let continuedFrom = app.frame
     reconciler.apply([1: retarget], at: halfway)
     try await waitForAnimation { reconciler.isAnimating(1) }
     reconciler.advanceAnimations(at: halfway.advanced(by: .milliseconds(500)))
-    let linearContinuation = easedFrame(
-      from: continuedFrom,
-      to: retarget,
-      progress: 0.5,
-      easing: .linear
-    )
-    try await waitForAnimation {
-      app.frame.minX > linearContinuation.minX && app.frame.minX < retarget.minX
-    }
+    try await waitForAnimation { app.frame == animationFrame(137.5) }
     reconciler.cancelAnimations()
   }
 
@@ -94,7 +78,7 @@ struct WindowFrameReconcilerTests {
   func applySchedulerDoesNotRetainTheReconciler() async throws {
     let app = AnimationTestApp(processID: 1)
     var reconciler: WindowFrameReconciler? = makeTestReconciler(app, automaticallySchedule: true)
-    weak var reference = reconciler
+    weak let reference = reconciler
     reconciler?.animationDuration = 1
     reconciler?.apply([1: animationFrame(100)])
     try await waitForAnimation { reconciler?.isAnimating(1) == true }
@@ -327,19 +311,4 @@ struct WindowFrameReconcilerTests {
     reconciler.endInteractions()
     #expect(ended == 1)
   }
-}
-
-private func easedFrame(
-  from start: CGRect,
-  to target: CGRect,
-  progress: Double,
-  easing: AnimationEasing
-) -> CGRect {
-  let amount = easing.value(at: progress)
-  return CGRect(
-    x: start.minX + (target.minX - start.minX) * amount,
-    y: start.minY + (target.minY - start.minY) * amount,
-    width: start.width + (target.width - start.width) * amount,
-    height: start.height + (target.height - start.height) * amount
-  )
 }
