@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import SwmLib
@@ -76,6 +77,37 @@ struct QueryResolverTests {
     #expect(try one(resolver.windows(for: .window(999))) == nil)
   }
 
+  @Test("dispatch: unknown focus still permits an explicit window lookup")
+  func explicitWindowWithoutFocus() throws {
+    let resolver = QueryResolver(
+      displayProvider: { [] }, spaceProvider: { [] },
+      windowProvider: { [window(id: 42, display: 11, space: 1, hasFocus: nil)] })
+    let handler = QueryCommandHandler(resolver: resolver)
+    let focused = handler.dispatch(id: "focus", kind: .windows, selection: .window(nil))
+    #expect(focused == .success(id: "focus", message: "null"))
+    let selected = handler.dispatch(id: "id", kind: .windows, selection: .window(42))
+    try #require(selected.ok && selected.id == "id")
+    let object = try #require(
+      JSONSerialization.jsonObject(with: Data(selected.message.utf8)) as? [String: Any])
+    #expect(object["id"] as? Int == 42)
+    #expect(object["has-focus"] is NSNull)
+  }
+
+  @Test("dispatch: display queries select one object and Space lists stay arrays")
+  func displayAndSpaceResponses() throws {
+    let handler = QueryCommandHandler(resolver: queryResolver())
+    let display = handler.dispatch(id: "display", kind: .displays, selection: .space(2))
+    let object = try #require(
+      JSONSerialization.jsonObject(with: Data(display.message.utf8)) as? [String: Any])
+    #expect(object["id"] as? Int == 22)
+    let spaces = handler.dispatch(id: "spaces", kind: .spaces, selection: .display(2))
+    let list = try #require(
+      JSONSerialization.jsonObject(with: Data(spaces.message.utf8)) as? [[String: Any]])
+    #expect(list.map { $0["id"] as? Int } == [20])
+    let empty = handler.dispatch(id: "missing", kind: .spaces, selection: .display(3))
+    #expect(empty == .success(id: "missing", message: "[]"))
+  }
+
   private func queryResolver(shared: Bool = false) -> QueryResolver {
     QueryResolver(
       displayProvider: {
@@ -131,7 +163,8 @@ struct QueryResolverTests {
     )
   }
 
-  private func window(id: UInt32, display: UInt32, space: Int, hasFocus: Bool) -> WindowSerializer {
+  private func window(id: UInt32, display: UInt32, space: Int, hasFocus: Bool?) -> WindowSerializer
+  {
     WindowSerializer(
       id: id,
       pid: nil,

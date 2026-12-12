@@ -1,17 +1,9 @@
 @MainActor
 struct QueryCommandHandler {
-  private let windows: Windows
-  private let tiling: Tiling
-
-  init(windows: Windows, tiling: Tiling) {
-    self.windows = windows
-    self.tiling = tiling
-  }
+  let resolver: QueryResolver
 
   func dispatch(id: String, kind: QueryKind, selection: QuerySelection) -> IPCResponse {
     IPCCommandError.catching(id: id) {
-      let resolver = QueryResolver(windows: windows, tiling: tiling)
-
       switch kind {
       case .displays:
         return try response(id: id, result: resolver.displays(for: selection))
