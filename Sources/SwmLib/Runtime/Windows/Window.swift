@@ -1,7 +1,7 @@
 import AppKit
 
 @MainActor
-final class Window: @MainActor CustomStringConvertible, @MainActor Equatable {
+final class Window: @MainActor CustomStringConvertible {
   private static let notificationRegistrar = AXNotificationRegistrar(
     notifications: [
       kAXUIElementDestroyedNotification,
@@ -13,10 +13,6 @@ final class Window: @MainActor CustomStringConvertible, @MainActor Equatable {
   private static let titleNotificationRegistrar = AXNotificationRegistrar(
     notifications: [kAXTitleChangedNotification]
   )
-
-  static func == (lhs: Window, rhs: Window) -> Bool {
-    lhs.id == rhs.id
-  }
 
   weak var application: Application?
 
