@@ -1,6 +1,6 @@
 # swm
 
-Stark Window Manager for macOS.
+Tiling window manager for macOS.
 
 `swm` is a command-line window manager with optional automatic tiling. One `swm` process runs as a daemon and tracks applications, displays, spaces, and windows. Other invocations send commands to that daemon.
 
