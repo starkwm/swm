@@ -77,7 +77,8 @@ struct ConfigReloadTests {
     tiling.initialize()
     let fixture = ReloadFixture(tiling: tiling)
     #expect(await fixture.send(.config(.gap(scope: .global, .absolute(4)))).ok)
-    let before = fixture.settings
+    tiling.spaces.activeSpaceDidChange(to: 10)
+    let before = try await fixture.settings()
     let token = try await fixture.begin()
 
     let commands: [IPCCommand.Config] = [
@@ -88,23 +89,28 @@ struct ConfigReloadTests {
       .preserveSplit(scope: .global, true),
       .gap(scope: .global, .absolute(12)),
       .padding(scope: .global, [PaddingSideChange(side: .top, change: .absolute(8))]),
+      .gap(scope: .currentSpace, .absolute(30)),
       .focusFollowsMouse(.autofocus),
     ]
     for command in commands {
       #expect(await fixture.send(.config(command), token: token).ok)
     }
-    fixture.spaces.setGap(30, for: 10)
-    let plan = try #require(tiling.layoutPlan(for: layoutID(10)))
+    let updated = [
+      "dwindle", "0.6", "top", "0.7", "on", "12",
+      "--top 8 --bottom 0 --left 0 --right 0", "30", "autofocus",
+    ]
+    #expect(try await fixture.settings() == updated)
 
     #expect(
       await fixture.send(.reload(commit ? .commit(token: token) : .rollback(token: token))).ok
     )
+    #expect(try await fixture.settings() == (commit ? updated : before))
+    let plan = tiling.layoutPlan(for: layoutID(10))
     if commit {
-      #expect(fixture.settings != before)
-      #expect(tiling.layoutPlan(for: layoutID(10)) == plan)
+      #expect(plan?[1] == CGRect(x: 0, y: 8, width: 679, height: 792))
+      #expect(plan?[2] == CGRect(x: 709, y: 8, width: 291, height: 792))
     } else {
-      #expect(fixture.settings == before)
-      #expect(tiling.layoutPlan(for: layoutID(10)) == nil)
+      #expect(plan == nil)
     }
   }
 
@@ -165,27 +171,18 @@ struct ConfigReloadTests {
 @MainActor
 private final class ReloadFixture {
   let tiling: Tiling
-  let spaces: Spaces
   let windows = Windows(workspace: Workspace(), focusedWindowID: nil)
   var stoppedWatching: Bool { process.stopped }
 
-  var settings: ReloadedSettings {
-    ReloadedSettings(
-      spaces: spaces.settingsSnapshot(),
-      tiling: tiling.settingsSnapshot(),
-      focusFollowsMouse: windows.focusFollowsMouseMode
-    )
-  }
   private let process = WatchedProcess()
   private let dispatcher: IPCCommandDispatcher
 
   init(
     tiling: Tiling = makeTiling(),
-    spaces: Spaces = Spaces(activeSpaceID: nil),
     runningProcessIDs: Set<pid_t> = [42]
   ) {
     self.tiling = tiling
-    self.spaces = spaces
+    let spaces = tiling.spaces
     let reload = ConfigReload(
       tiling: tiling,
       spaces: spaces,
@@ -220,6 +217,22 @@ private final class ReloadFixture {
     await dispatcher.dispatch(IPCRequest(command: command, transaction: token))
   }
 
+  func settings() async throws -> [String] {
+    let queries: [IPCCommand.Config] = [
+      .layout(scope: .global, nil), .masterRatio(scope: .global, nil),
+      .masterPlacement(scope: .global, nil), .splitRatio(scope: .global, nil),
+      .preserveSplit(scope: .global, nil), .gap(scope: .global, nil),
+      .padding(scope: .global, []), .gap(scope: .currentSpace, nil), .focusFollowsMouse(nil),
+    ]
+    var values = [String]()
+    for query in queries {
+      let response = await send(.config(query))
+      try #require(response.ok)
+      values.append(response.message)
+    }
+    return values
+  }
+
   func labels(_ command: IPCCommand, token: String? = nil) async throws -> [String?] {
     let response = await send(command, token: token)
     let entries = try #require(
@@ -229,12 +242,6 @@ private final class ReloadFixture {
       ($0["label"] as? String) ?? (($0["rule"] as? [String: String])?["label"])
     }
   }
-}
-
-private struct ReloadedSettings: Equatable {
-  let spaces: SpaceSettingsSnapshot
-  let tiling: TilingSettingsSnapshot
-  let focusFollowsMouse: FocusFollowsMouseMode
 }
 
 @MainActor
