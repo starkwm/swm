@@ -50,13 +50,13 @@ struct ConfigCommandHandler {
         return try layout(id: id, scope: scope, selection: selection)
 
       case .masterRatio(let scope, let change):
-        return try masterRatio(id: id, scope: scope, change: change)
+        return try ratio(.master, id: id, scope: scope, change: change)
 
       case .masterPlacement(let scope, let change):
         return try masterPlacement(id: id, scope: scope, change: change)
 
       case .splitRatio(let scope, let change):
-        return try splitRatio(id: id, scope: scope, change: change)
+        return try ratio(.split, id: id, scope: scope, change: change)
 
       case .preserveSplit(let scope, let enabled):
         return try preserveSplit(id: id, scope: scope, enabled: enabled)
@@ -92,27 +92,40 @@ struct ConfigCommandHandler {
     return .success(id: id, message: selection.rawValue)
   }
 
-  private func masterRatio(
+  private enum Ratio: String {
+    case master = "master-ratio"
+    case split = "split-ratio"
+  }
+
+  private func ratio(
+    _ setting: Ratio,
     id: String,
     scope: ConfigScope,
     change: LayoutRatioChange?
   ) throws -> IPCResponse {
-    if let change {
-      try validateRatio(change, setting: "master-ratio")
+    if case .absolute(let ratio)? = change, !TilingLimits.ratioRange.contains(ratio) {
+      throw IPCCommandError.invalidRequest("\(setting.rawValue) must be between 0.1 and 0.9")
     }
-    guard let spaceID = try resolveSpaceID(for: scope) else {
-      guard let change else {
-        return .success(id: id, message: String(Double(tiling.defaultState.masterRatio)))
-      }
-      tiling.changeMasterRatioForAllSpaces(change)
-      return .acknowledged(id: id)
-    }
-
+    let spaceID = try resolveSpaceID(for: scope)
     guard let change else {
-      return .success(id: id, message: String(Double(try layoutState(for: spaceID).masterRatio)))
+      let state = try spaceID.map(layoutState(for:)) ?? tiling.defaultState
+      let current = setting == .master ? state.masterRatio : state.splitRatio
+      return .success(id: id, message: String(Double(current)))
     }
-    guard tiling.changeMasterRatio(change, for: spaceID) else {
-      throw IPCCommandError.invalidRequest("automatic tiling unavailable for selected space")
+    if let spaceID {
+      let updated =
+        switch setting {
+        case .master: tiling.changeMasterRatio(change, for: spaceID)
+        case .split: tiling.changeSplitRatio(change, for: spaceID)
+        }
+      guard updated else {
+        throw IPCCommandError.invalidRequest("automatic tiling unavailable for selected space")
+      }
+    } else {
+      switch setting {
+      case .master: tiling.changeMasterRatioForAllSpaces(change)
+      case .split: tiling.changeSplitRatioForAllSpaces(change)
+      }
     }
     return .acknowledged(id: id)
   }
@@ -150,31 +163,6 @@ struct ConfigCommandHandler {
       throw IPCCommandError.invalidRequest("automatic tiling unavailable for selected space")
     }
     return .success(id: id, message: placement.rawValue)
-  }
-
-  private func splitRatio(
-    id: String,
-    scope: ConfigScope,
-    change: LayoutRatioChange?
-  ) throws -> IPCResponse {
-    if let change {
-      try validateRatio(change, setting: "split-ratio")
-    }
-    guard let spaceID = try resolveSpaceID(for: scope) else {
-      guard let change else {
-        return .success(id: id, message: String(Double(tiling.defaultState.splitRatio)))
-      }
-      tiling.changeSplitRatioForAllSpaces(change)
-      return .acknowledged(id: id)
-    }
-
-    guard let change else {
-      return .success(id: id, message: String(Double(try layoutState(for: spaceID).splitRatio)))
-    }
-    guard tiling.changeSplitRatio(change, for: spaceID) else {
-      throw IPCCommandError.invalidRequest("automatic tiling unavailable for selected space")
-    }
-    return .acknowledged(id: id)
   }
 
   private func preserveSplit(
@@ -288,11 +276,5 @@ struct ConfigCommandHandler {
       throw IPCCommandError.invalidRequest("automatic tiling unavailable for selected space")
     }
     return state
-  }
-
-  private func validateRatio(_ change: LayoutRatioChange, setting: String) throws {
-    if case .absolute(let ratio) = change, !TilingLimits.ratioRange.contains(ratio) {
-      throw IPCCommandError.invalidRequest("\(setting) must be between 0.1 and 0.9")
-    }
   }
 }
