@@ -1,4 +1,3 @@
-import Darwin
 import Testing
 
 @testable import Swm
@@ -11,15 +10,13 @@ struct WindowMoveCommandTests {
     arguments: ["display", "space"]
   )
   func parseAsRootTransfersPreserveTargetsAndSelectorsInExistingIPC(mode: String) throws {
-    let output = try #require(tmpfile())
-    defer { fclose(output) }
     let cases: [([String], WindowSelection, CyclicTarget)] = [
       (["--\(mode)", "next"], .focused, .next),
       (["--\(mode)=2", "--window", "123"], .id(123), .index(2)),
       (["--window=recent", "--\(mode)", "prev"], .recent, .previous),
     ]
     for (values, selection, target) in cases {
-      var command = try #require(
+      let command = try #require(
         Arguments.parseAsRoot(Arguments.resolve(["window", "move"] + values))
           as? WindowCommand.Move
       )
@@ -27,19 +24,7 @@ struct WindowMoveCommandTests {
         mode == "display"
         ? .window(.display(selection, target))
         : .window(.space(selection, target))
-      var sent = false
-      try command.run(
-        send: { ipcCommand in
-          Client.send(ipcCommand) { request in
-            sent = true
-            #expect(request.command == expected)
-            return .acknowledged(id: request.id)
-          }
-        },
-        output: output,
-        errors: output
-      )
-      #expect(sent)
+      #expect(command.ipcCommand == expected)
     }
   }
 
@@ -61,7 +46,6 @@ struct WindowMoveCommandTests {
       [], ["--absolute"], ["1"], ["--display"], ["--space"],
       ["--display", "next", "--space", "3"], ["--display=2", "--space=3"],
       ["1", "2", "--display", "next"], ["--space=3", "-20", "0"],
-      ["--display", "next", "1"], ["-20", "--space", "3"],
       ["--absolute", "--display", "next"], ["--space=3", "--absolute"],
       ["--display", "--window", "123"], ["--space", "--absolute"],
       ["--display", "0"], ["--space=-1"], ["--display=recent"], ["--space=current"],

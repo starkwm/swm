@@ -26,7 +26,7 @@ struct WindowGeometryCommandTests {
       (["--absolute", "--window", "recent", "-20", "-10"], .recent, .absolute(IntPair(-20, -10))),
       (["--window", "42", "--absolute", "--", "-20", "10"], .id(42), .absolute(IntPair(-20, 10))),
       (["--absolute", "0", "25"], .focused, .absolute(IntPair(0, 25))),
-      (["40", "0"], .focused, .relative(IntPair(40, 0))),
+      (["--window", "123", "40", "0"], .id(123), .relative(IntPair(40, 0))),
     ]
     for (values, selection, change) in cases {
       let command = try #require(

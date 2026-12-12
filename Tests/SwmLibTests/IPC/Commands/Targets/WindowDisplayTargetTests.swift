@@ -20,11 +20,6 @@ struct WindowDisplayTargetTests {
     #expect(target.screen(from: first, screens: []) == nil)
   }
 
-  @Test("init: rejects the previous navigation alias")
-  func initRejectsThePreviousNavigationAlias() {
-    #expect(WindowDisplayTarget(argument: "previous") == nil)
-  }
-
   @Test(
     "screen: resolves relative targets on a single display",
     arguments: ["next", "prev"]

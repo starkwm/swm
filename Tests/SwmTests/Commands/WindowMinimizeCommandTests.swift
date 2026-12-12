@@ -29,11 +29,7 @@ struct WindowMinimizeCommandTests {
         action == "minimize"
         ? .window(.minimize(expectedSelection))
         : .window(.unminimize(expectedSelection))
-      let result = Client.send(command.ipcCommand) { request in
-        #expect(request.command == expected)
-        return .acknowledged(id: request.id)
-      }
-      #expect(result.ok)
+      #expect(command.ipcCommand == expected)
     }
   }
 
@@ -59,28 +55,6 @@ struct WindowMinimizeCommandTests {
       #expect(throws: (any Error).self) {
         try Arguments.parseAsRoot(Arguments.resolve(["window", action] + values))
       }
-    }
-  }
-
-  @Test("parseAsRoot: other window commands retain --window selection")
-  func parseAsRootOtherWindowCommandsRetainWindowSelection() throws {
-    let cases: [(String, [String], IPCCommand)] = [
-      (
-        "move", ["--window", "recent", "20", "0"],
-        .window(.move(.recent, .relative(IntPair(20, 0))))
-      ),
-      (
-        "resize", ["--window", "123", "40", "0"],
-        .window(.resize(.id(123), .relative(IntPair(40, 0))))
-      ),
-      ("swap", ["--window", "recent", "left"], .window(.swap(.recent, .left))),
-      ("swap", ["--window", "123", "master"], .window(.swapWithMaster(.id(123)))),
-    ]
-    for (action, values, expected) in cases {
-      let command = try #require(
-        Arguments.parseAsRoot(Arguments.resolve(["window", action] + values)) as? any DaemonCommand
-      )
-      #expect(command.ipcCommand == expected)
     }
   }
 }

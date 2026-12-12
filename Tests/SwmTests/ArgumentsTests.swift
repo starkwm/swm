@@ -171,17 +171,6 @@ struct ArgumentsTests {
     #expect(!help.contains("previous"))
   }
 
-  @Test("parseAsRoot: translates window moves to IPC arguments")
-  func parseAsRootTranslatesWindowMovesToIPCArguments() throws {
-    let command = try #require(
-      Arguments.parseAsRoot([
-        "window", "move", "--window", "recent", "10", "20",
-      ]) as? WindowCommand.Move
-    )
-
-    #expect(command.ipcCommand == .window(.move(.recent, .relative(IntPair(10, 20)))))
-  }
-
   @Test("parseAsRoot: preserves warp selectors and focused defaults")
   func parseAsRootPreservesWarpSelectorsAndFocusedDefaults() throws {
     let focused = try #require(
