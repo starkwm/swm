@@ -1,4 +1,4 @@
-struct Space: Equatable, Sendable, CustomStringConvertible {
+struct Space: Sendable, CustomStringConvertible {
   let id: UInt64
 
   let type: SpaceType
@@ -16,9 +16,5 @@ struct Space: Equatable, Sendable, CustomStringConvertible {
   init(id: UInt64, type: SpaceType) {
     self.id = id
     self.type = type
-  }
-
-  static func == (lhs: Space, rhs: Space) -> Bool {
-    lhs.id == rhs.id
   }
 }
