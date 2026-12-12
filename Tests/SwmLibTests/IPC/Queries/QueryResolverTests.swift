@@ -13,7 +13,7 @@ struct QueryResolverTests {
     #expect(try one(resolver.displays(for: .display(nil)))?.index == 1)
     #expect(try one(resolver.displays(for: .display(2)))?.index == 2)
     #expect(try one(resolver.displays(for: .space(nil)))?.index == 1)
-    #expect(try one(resolver.displays(for: .space(1)))?.index == 2)
+    #expect(try one(resolver.displays(for: .space(2)))?.index == 2)
     #expect(try one(resolver.displays(for: .window(nil)))?.index == 1)
     #expect(try one(resolver.displays(for: .window(200)))?.index == 2)
   }
@@ -22,30 +22,21 @@ struct QueryResolverTests {
   func spacesResolvesSpaceSelectors() throws {
     let resolver = queryResolver()
 
-    #expect(try many(resolver.spaces(for: .none)).map(\.index) == [0, 1])
-    #expect(try many(resolver.spaces(for: .display(nil))).map(\.index) == [0])
-    #expect(try many(resolver.spaces(for: .display(2))).map(\.index) == [1])
-    #expect(try one(resolver.spaces(for: .space(nil)))?.index == 0)
-    #expect(try one(resolver.spaces(for: .space(1)))?.index == 1)
-    #expect(try one(resolver.spaces(for: .window(nil)))?.index == 0)
-    #expect(try one(resolver.spaces(for: .window(200)))?.index == 1)
+    #expect(try many(resolver.spaces(for: .none)).map(\.index) == [1, 2])
+    #expect(try many(resolver.spaces(for: .display(nil))).map(\.index) == [1])
+    #expect(try many(resolver.spaces(for: .display(2))).map(\.index) == [2])
+    #expect(try one(resolver.spaces(for: .space(nil)))?.index == 1)
+    #expect(try one(resolver.spaces(for: .space(2)))?.index == 2)
+    #expect(try one(resolver.spaces(for: .window(nil)))?.index == 1)
+    #expect(try one(resolver.spaces(for: .window(200)))?.index == 2)
   }
 
   @Test("spaces: resolves shared spaces by display")
   func spacesResolvesSharedSpacesByDisplay() throws {
-    let resolver = QueryResolver(
-      displays: [
-        display(index: 1, id: 1, uuid: "display-0", hasFocus: true),
-        display(index: 2, id: 2, uuid: "display-1", hasFocus: false),
-      ],
-      spaces: [
-        space(index: 0, id: 10, displays: [1, 2], hasFocus: true)
-      ],
-      windows: []
-    )
+    let resolver = queryResolver(shared: true)
 
-    #expect(try many(resolver.spaces(for: .display(1))).map(\.index) == [0])
-    #expect(try many(resolver.spaces(for: .display(2))).map(\.index) == [0])
+    #expect(try many(resolver.spaces(for: .display(1))).map(\.index) == [1])
+    #expect(try many(resolver.spaces(for: .display(2))).map(\.index) == [1])
   }
 
   @Test("windows: loads only required snapshots")
@@ -79,50 +70,46 @@ struct QueryResolverTests {
     #expect(try many(resolver.windows(for: .display(nil))).map(\.id) == [100])
     #expect(try many(resolver.windows(for: .display(2))).map(\.id) == [200])
     #expect(try many(resolver.windows(for: .space(nil))).map(\.id) == [100])
-    #expect(try many(resolver.windows(for: .space(1))).map(\.id) == [200])
+    #expect(try many(resolver.windows(for: .space(2))).map(\.id) == [200])
     #expect(try one(resolver.windows(for: .window(nil)))?.id == 100)
     #expect(try one(resolver.windows(for: .window(200)))?.id == 200)
     #expect(try one(resolver.windows(for: .window(999))) == nil)
   }
 
-  private func queryResolver() -> QueryResolver {
+  private func queryResolver(shared: Bool = false) -> QueryResolver {
     QueryResolver(
-      displays: [
-        display(index: 1, id: 1, uuid: "display-0", hasFocus: true),
-        display(index: 2, id: 2, uuid: "display-1", hasFocus: false),
-      ],
-      spaces: [
-        space(index: 0, id: 10, display: 1, hasFocus: true),
-        space(index: 1, id: 20, display: 2, hasFocus: false),
-      ],
-      windows: [
-        window(id: 100, display: 1, space: 0, hasFocus: true),
-        window(id: 200, display: 2, space: 1, hasFocus: false),
-      ]
+      displayProvider: {
+        [
+          display(index: 1, id: 11, uuid: "display-a", hasFocus: true),
+          display(index: 2, id: 22, uuid: "display-b", hasFocus: false, space: shared ? 1 : 2),
+        ]
+      },
+      spaceProvider: {
+        if shared { return [space(index: 1, id: 10, displays: [11, 22], hasFocus: true)] }
+        return [
+          space(index: 1, id: 10, displays: [11], hasFocus: true),
+          space(index: 2, id: 20, displays: [22], hasFocus: false),
+        ]
+      },
+      windowProvider: {
+        [
+          window(id: 100, display: 11, space: 1, hasFocus: true),
+          window(id: 200, display: 22, space: shared ? 1 : 2, hasFocus: false),
+        ]
+      }
     )
   }
 
-  private func display(index: Int, id: UInt32, uuid: String, hasFocus: Bool) -> DisplaySerializer {
+  private func display(index: Int, id: UInt32, uuid: String, hasFocus: Bool, space: Int = 1)
+    -> DisplaySerializer
+  {
     DisplaySerializer(
       id: id,
       uuid: uuid,
       index: index,
       frame: FrameSerializer(.zero),
-      spaces: [],
+      spaces: [space],
       hasFocus: hasFocus
-    )
-  }
-
-  private func space(index: Int, id: UInt64, display: UInt32, hasFocus: Bool) -> SpaceSerializer {
-    SpaceSerializer(
-      id: id,
-      index: index,
-      type: "normal",
-      displays: [display],
-      windows: [],
-      hasFocus: hasFocus,
-      isVisible: hasFocus,
-      isNativeFullscreen: false
     )
   }
 

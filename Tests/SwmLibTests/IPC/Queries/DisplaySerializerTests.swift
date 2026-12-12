@@ -11,7 +11,7 @@ struct DisplaySerializerTests {
     let snapshot = QuerySnapshot(windows: Windows(workspace: Workspace(), focusedWindowID: nil))
     snapshot.arrangedScreens = [QueryTestScreen(), QueryTestScreen()]
     snapshot.displaySpaces = [sharedDisplayID: [1, 3, 4, 5, 6]]
-    snapshot.spaces = [1, 3, 4, 5, 6].map { Space(id: $0) }
+    snapshot.spaces = [1, 3, 4, 5, 6].map { Space(id: $0, type: .normal) }
     snapshot.activeSpaceID = 5
     snapshot.currentSpaceByScreenID = ["": 5, sharedDisplayID: 5]
 
@@ -28,7 +28,7 @@ struct DisplaySerializerTests {
     let snapshot = QuerySnapshot(windows: Windows(workspace: Workspace(), focusedWindowID: nil))
     snapshot.arrangedScreens = [QueryTestScreen(), QueryTestScreen()]
     snapshot.displaySpaces = ["disconnected-display": [10]]
-    snapshot.spaces = [Space(id: 10)]
+    snapshot.spaces = [Space(id: 10, type: .normal)]
     snapshot.activeSpaceID = 10
     snapshot.currentSpaceByScreenID = [:]
 
@@ -54,7 +54,7 @@ struct DisplaySerializerTests {
     let snapshot = QuerySnapshot(windows: Windows(workspace: Workspace(), focusedWindowID: nil))
     snapshot.arrangedScreens = [QueryTestScreen()]
     snapshot.displaySpaces = ["Main": [1], "main": [2]]
-    snapshot.spaces = [1, 2, 3].map { Space(id: $0) }
+    snapshot.spaces = [1, 2, 3].map { Space(id: $0, type: .normal) }
     snapshot.activeSpaceID = 1
     snapshot.currentSpaceByScreenID = ["": 1]
 
@@ -68,7 +68,7 @@ struct DisplaySerializerTests {
     let display = DisplaySerializer(
       id: 1,
       uuid: "display-uuid",
-      index: 0,
+      index: 1,
       frame: FrameSerializer(.zero),
       spaces: [1],
       hasFocus: true
