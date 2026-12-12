@@ -36,7 +36,7 @@ Display and Space indexes are one-based. Display indexes follow the physical dis
 
 When nothing matches, an object query returns `null` and an array query returns `[]`.
 
-Window `has-focus` compares each ID with the focused window of the frontmost application. It is `null` when focus cannot be determined; a singular window query then returns `null`.
+Window `has-focus` compares each ID with the focused window of the frontmost application. When focus is unknown, `swm query window` returns `null`. An explicit ID still works. Both `swm query window 42` and `swm query windows --window 42` return the tracked window with `"has-focus": null` if it exists.
 
 Window `tiling` reports how the last layout update treated the window:
 
