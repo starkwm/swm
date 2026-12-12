@@ -48,6 +48,24 @@ struct WindowCommandHandlerTests {
     #expect(response.message == "window size must be positive: \(size.first)x\(size.second)")
   }
 
+  @Test("dispatch: relative resizes must leave both dimensions positive")
+  func relativeResizeRequiresPositiveDimensions() async {
+    let app = AnimationTestApp(processID: 1)
+    let reconciler = makeTestReconciler(app)
+    reconciler.animationDuration = 1
+    let handler = handler(reconciler: reconciler)
+    handler.windows.windowsByID[1] = Window(id: 1)
+    for delta in [IntPair(-100, 0), IntPair(-150, 0), IntPair(0, -101)] {
+      let result = await handler.dispatch(id: "resize", command: .resize(.id(1), .relative(delta)))
+      #expect(result.errorCode == .invalidRequest)
+      #expect(handler.tiling.destinationFrame(for: 1) == animationFrame(0))
+    }
+    let valid = await handler.dispatch(
+      id: "resize", command: .resize(.id(1), .relative(IntPair(-99, -99))))
+    #expect(valid.ok)
+    #expect(handler.tiling.destinationFrame(for: 1)?.size.width == 1)
+  }
+
   @Test("dispatch: resolves window selectors before attempting a Space move")
   func dispatchResolvesWindowSelectorsBeforeAttemptingASpaceMove() async {
     let handler = handler()
@@ -60,13 +78,15 @@ struct WindowCommandHandlerTests {
   }
 
   private func handler(
-    windows: Windows = Windows(workspace: Workspace(), focusedWindowID: nil)
+    reconciler: WindowFrameReconciler? = nil
   ) -> WindowCommandHandler {
     let spaces = Spaces(activeSpaceID: nil)
     return WindowCommandHandler(
-      windows: windows,
+      windows: Windows(workspace: Workspace(), focusedWindowID: nil),
       spaces: spaces,
-      tiling: makeTestTiling(spaces: spaces)
+      tiling: Tiling(
+        snapshot: { TilingReconciliationSnapshot(windows: [], topology: nil) }, spaces: spaces,
+        frameReconciler: reconciler)
     )
   }
 }

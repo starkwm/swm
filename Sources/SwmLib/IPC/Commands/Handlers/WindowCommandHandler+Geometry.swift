@@ -31,9 +31,11 @@ extension WindowCommandHandler {
       },
       operation: { frame, change in
         let target = change.resizing(frame)
-        guard target.width > 0, target.height > 0 else {
+        guard target.size.width > 0, target.size.height > 0 else {
           throw IPCCommandError.invalidRequest(
-            "window resize would leave a size of \(Int(target.width))x\(Int(target.height))"
+            String(
+              format: "window resize would leave a size of %.0fx%.0f",
+              target.size.width, target.size.height)
           )
         }
         return target
