@@ -2,12 +2,12 @@ import CoreGraphics
 
 extension Tiling {
   func addRule(_ rule: WindowRule) throws {
-    try rules.appendUniquelyLabeled(rule, kind: "rule", label: \.label)
+    try rules.appendUniquelyLabeled(rule)
     reconcileAndReflowVisibleSpaces()
   }
 
   func removeRule(selector: String) throws {
-    try rules.remove(selector: selector, kind: "rule", label: \.label)
+    try rules.remove(selector: selector)
     reconcileAndReflowVisibleSpaces()
   }
 

@@ -131,11 +131,11 @@ final class ReloadStaging {
   private(set) var rules = [WindowRule]()
 
   func addRule(_ rule: WindowRule) throws {
-    try rules.appendUniquelyLabeled(rule, kind: "rule", label: \.label)
+    try rules.appendUniquelyLabeled(rule)
   }
 
   func removeRule(selector: String) throws {
-    try rules.remove(selector: selector, kind: "rule", label: \.label)
+    try rules.remove(selector: selector)
   }
 
   func removeAllRules() {
