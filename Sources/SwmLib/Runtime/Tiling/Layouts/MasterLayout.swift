@@ -108,12 +108,15 @@ struct MasterLayout {
     let spares = zip(lengths, minimumLengths).map { max(0, $0 - $1) }
     let totalSpare = spares.reduce(0, +)
     var raised = lengths.indices.map { index in
-      lengths[index] < minimumLengths[index]
-        ? minimumLengths[index]
-        : lengths[index] - (shortfall * spares[index] / totalSpare).rounded()
+      max(
+        minimumLengths[index], lengths[index] - (shortfall * spares[index] / totalSpare).rounded())
     }
-    if let donor = spares.indices.last(where: { spares[$0] > 0 }) {
-      raised[donor] += lengths.reduce(0, +) - raised.reduce(0, +)
+    var correction = lengths.reduce(0, +) - raised.reduce(0, +)
+    for index in spares.indices.reversed() where spares[index] > 0 {
+      let change = max(correction, minimumLengths[index] - raised[index])
+      raised[index] += change
+      correction -= change
+      if correction == 0 { break }
     }
     return raised
   }
