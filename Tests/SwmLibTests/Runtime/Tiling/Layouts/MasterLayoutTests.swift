@@ -171,6 +171,31 @@ struct MasterLayoutTests {
     )
   }
 
+  @Test("layout: distributes rounding across stack rows without violating their minimums")
+  func layoutRespectsStackMinimumsAfterRounding() throws {
+    let ids = Array(CGWindowID(1)...7)
+    let minimums = Dictionary(
+      uniqueKeysWithValues: ids.dropFirst().map {
+        ($0, CGSize(width: 1, height: $0 == 2 ? 202 : 199))
+      })
+    let frames = try #require(
+      MasterLayout().layout(
+        windowIDs: ids,
+        in: CGRect(x: 0, y: 0, width: 1600, height: 1200),
+        settings: .defaults,
+        minimumSizes: minimums
+      ))
+
+    var nextY: CGFloat = 0
+    for id in ids.dropFirst() {
+      let row = try #require(frames[id])
+      #expect(row.minY == nextY)
+      #expect(row.height >= minimums[id]!.height)
+      nextY = row.maxY
+    }
+    #expect(nextY == 1200)
+  }
+
   @Test("layout: grows a top master to its known minimum height")
   func layoutGrowsATopMasterToItsKnownMinimumHeight() {
     let result = MasterLayout().layout(
