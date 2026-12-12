@@ -1,9 +1,9 @@
 import CoreGraphics
 
-struct RemoteWindowScan: Equatable {
-  private(set) var cursor = WindowDiscoveryCursor()
+struct RemoteWindowScan {
+  private var cursor = WindowDiscoveryCursor()
 
-  private(set) var exhaustedWindowIDs = Set<CGWindowID>()
+  private var exhaustedWindowIDs = Set<CGWindowID>()
 
   private var cycleWindowIDs: Set<CGWindowID>?
 

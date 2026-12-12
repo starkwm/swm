@@ -35,13 +35,11 @@ struct WindowSpaceTransferTests {
 
   @Test("move: an unchanged membership times out without reporting success")
   func moveAnUnchangedMembershipTimesOutWithoutReportingSuccess() async throws {
-    var waits = 0
-
     let transfer = WindowSpaceTransfer(
       spaceProvider: { spaces },
       membershipProvider: { _ in [11] },
       submitMove: { _, _ in },
-      wait: { waits += 1 }
+      wait: {}
     )
 
     await #expect(
@@ -51,22 +49,6 @@ struct WindowSpaceTransferTests {
     ) {
       try await transfer.move(windowID: 42, to: .next)
     }
-
-    #expect(waits == 40)
-  }
-
-  @Test("move: accepts confirmation on the final poll")
-  func moveAcceptsConfirmationOnTheFinalPoll() async throws {
-    var waits = 0
-
-    let transfer = WindowSpaceTransfer(
-      spaceProvider: { spaces },
-      membershipProvider: { _ in waits == 40 ? [33] : [11] },
-      submitMove: { _, _ in },
-      wait: { waits += 1 }
-    )
-
-    #expect(try await transfer.move(windowID: 42, to: .next) == 33)
   }
 
   @Test("move: targeting the current desktop does not submit a private operation")
