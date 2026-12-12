@@ -21,7 +21,7 @@ final class Window: @MainActor CustomStringConvertible, @MainActor Equatable {
   weak var application: Application?
 
   var description: String {
-    "<Window id: \(id), title: \(title)>"
+    "<Window id: \(id), title: \(accessibilityTitle ?? "")>"
   }
 
   var subrole: String? {
@@ -68,8 +68,9 @@ final class Window: @MainActor CustomStringConvertible, @MainActor Equatable {
     )
   }
 
-  var title: String {
-    accessibilityTitle ?? ""
+  var ruleIdentity: WindowRuleIdentity {
+    WindowRuleIdentity(
+      app: application?.name, title: accessibilityTitle, bundleID: application?.bundleID)
   }
 
   private var observedNotifications = Set<String>()
@@ -171,6 +172,7 @@ final class Window: @MainActor CustomStringConvertible, @MainActor Equatable {
     }
 
     let reads = eligibilityReads(for: element)
+    let identity = ruleIdentity
     return TilingWindowSnapshot(
       id: id,
       displayID: frame().flatMap {
@@ -182,9 +184,9 @@ final class Window: @MainActor CustomStringConvertible, @MainActor Equatable {
       isResizable: reads.resizable.value ?? false,
       isDialog: reads.isDialog,
       hasUnavailableFacts: reads.isUnavailable,
-      app: application?.name,
-      title: title,
-      bundleID: application?.bundleID
+      app: identity.app,
+      title: identity.title,
+      bundleID: identity.bundleID
     )
   }
 

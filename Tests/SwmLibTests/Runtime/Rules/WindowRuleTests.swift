@@ -45,6 +45,17 @@ struct WindowRuleTests {
     #expect(throws: IPCCommandError.self) { try WindowRule.parse(arguments: arguments) }
   }
 
+  @Test(
+    "matches: unavailable and empty titles are distinct",
+    arguments: ["title=^$", "title!=^Secret$"])
+  func matchesDistinguishesUnavailableAndEmptyTitles(filter: String) throws {
+    let rule = try WindowRule.parse(arguments: [filter, "manage=off"])
+    #expect(!rule.matches(Window(id: 1).ruleIdentity))
+    var untitled = window(id: 1)
+    untitled.title = ""
+    #expect(rule.matches(untitled))
+  }
+
   @Test("matches: combines parsed filters and rejects missing identity")
   func matchesCombinesParsedFiltersAndRejectsMissingIdentity() throws {
     var candidate = window(id: 1)

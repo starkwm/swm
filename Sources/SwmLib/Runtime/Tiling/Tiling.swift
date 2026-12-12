@@ -82,15 +82,7 @@ public final class Tiling {
       unavailableFacts: { windowIDs in
         windowIDs.filter { windows.window(by: $0)?.hasUnavailableTilingFacts ?? false }
       },
-      ruleIdentity: { windowID in
-        windows.window(by: windowID).map {
-          WindowRuleIdentity(
-            app: $0.application?.name,
-            title: $0.title,
-            bundleID: $0.application?.bundleID
-          )
-        }
-      }
+      ruleIdentity: { windows.window(by: $0)?.ruleIdentity }
     )
   }
 
