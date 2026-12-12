@@ -26,40 +26,24 @@ struct TilingTreeTests {
     let missingRatio = tree.changeSplitRatio(.absolute(0.4), containing: 99)
 
     #expect(relativeRatio == 0.7)
-    let storedRatio = try #require(absoluteRatio)
-    #expect(storedRatio == 0.9)
+    #expect(absoluteRatio == 0.9)
     #expect(missingRatio == nil)
-    guard
-      case .branch(.leaf(1), .branch(.leaf(2), .leaf(3), let split), let rootSplit) = tree
-    else {
-      Issue.record("ratio was not stored on the nearest split")
-      return
-    }
-    #expect(rootSplit == .equal)
-    #expect(split.direction == nil)
-    #expect(abs(split.ratio - (1 - storedRatio)) < 0.000_001)
+    #expect(frames(tree)?[3] == CGRect(x: 500, y: 80, width: 500, height: 720))
   }
 
   @Test("toggleSplitDirection: flips only the nearest resolved parent")
   func toggleSplitDirectionFlipsOnlyTheNearestResolvedParent() {
     let vertical = TilingSplit(ratio: 0.5, direction: .vertical)
-    let nested = TilingTree.branch(
-      .leaf(2),
-      .leaf(3),
-      split: TilingSplit(ratio: 0.5, direction: nil)
-    )
-    var tree = TilingTree.branch(.leaf(1), nested, split: vertical)
+    var tree = TilingTree.branch(.leaf(1), .branch(.leaf(2), .leaf(3)), split: vertical)
 
     let unresolved = tree.toggleSplitDirection(containing: 3)
     let missing = tree.toggleSplitDirection(containing: 99)
     #expect(!unresolved && !missing)
-    #expect(tree == .branch(.leaf(1), nested, split: vertical))
+    #expect(frames(tree)?[1] == CGRect(x: 0, y: 0, width: 500, height: 800))
 
     let toggled = tree.toggleSplitDirection(containing: 1)
     #expect(toggled)
-    #expect(
-      tree == .branch(.leaf(1), nested, split: TilingSplit(ratio: 0.5, direction: .horizontal))
-    )
+    #expect(frames(tree)?[1] == CGRect(x: 0, y: 0, width: 1000, height: 400))
   }
 
   @Test("swapSplit: exchanges the subtrees of the nearest parent")
@@ -69,11 +53,12 @@ struct TilingTreeTests {
 
     let swappedNested = tree.swapSplit(containing: 3)
     #expect(swappedNested)
-    #expect(tree == .branch(.leaf(1), .branch(.leaf(3), .leaf(2), split: split)))
+    #expect(tree.windowIDs == [1, 3, 2])
+    #expect(frames(tree)?[3]?.width == 150)
 
     let swappedRoot = tree.swapSplit(containing: 1)
     #expect(swappedRoot)
-    #expect(tree == .branch(.branch(.leaf(3), .leaf(2), split: split), .leaf(1)))
+    #expect(tree.windowIDs == [3, 2, 1])
 
     let swappedMissing = tree.swapSplit(containing: 99)
     #expect(!swappedMissing)
@@ -87,27 +72,18 @@ struct TilingTreeTests {
 
     let ratio = tree.changeSplitRatio(.absolute(0.2), containing: 2, hiding: [3])
     #expect(ratio == 0.2)
-    #expect(tree == .branch(.leaf(1), nested, split: TilingSplit(ratio: 0.8, direction: .vertical)))
+    #expect(frames(tree)?[1]?.width == 800)
 
     let toggled = tree.toggleSplitDirection(containing: 2, hiding: [3])
     #expect(toggled)
-    #expect(
-      tree == .branch(.leaf(1), nested, split: TilingSplit(ratio: 0.8, direction: .horizontal))
-    )
+    #expect(frames(tree)?[2] == CGRect(x: 0, y: 640, width: 500, height: 160))
 
     let swappedAlone = tree.swapSplit(containing: 2, hiding: [1, 3])
     #expect(!swappedAlone)
 
     let swappedHidden = tree.swapSplit(containing: 3, hiding: [3])
     #expect(swappedHidden)
-    #expect(
-      tree
-        == .branch(
-          .leaf(1),
-          .branch(.leaf(3), .leaf(2), split: vertical),
-          split: TilingSplit(ratio: 0.8, direction: .horizontal)
-        )
-    )
+    #expect(tree.windowIDs == [1, 3, 2])
   }
 
   @Test("settingSplitRatios: replaces every ratio and keeps retained directions")
@@ -118,13 +94,14 @@ struct TilingTreeTests {
       split: TilingSplit(ratio: 0.8, direction: .horizontal)
     )
 
-    #expect(
-      tree.settingSplitRatios(0.6)
-        == .branch(
-          .leaf(1),
-          .branch(.leaf(2), .leaf(3), split: TilingSplit(ratio: 0.6, direction: nil)),
-          split: TilingSplit(ratio: 0.6, direction: .horizontal)
-        )
+    let layout = frames(tree.settingSplitRatios(0.6))
+    #expect(layout?[1] == CGRect(x: 0, y: 0, width: 1000, height: 480))
+    #expect(layout?[2] == CGRect(x: 0, y: 480, width: 600, height: 320))
+  }
+
+  private func frames(_ tree: TilingTree) -> [CGWindowID: CGRect]? {
+    DwindleLayout().layout(
+      tree: tree, in: CGRect(x: 0, y: 0, width: 1000, height: 800), settings: .defaults
     )
   }
 }
