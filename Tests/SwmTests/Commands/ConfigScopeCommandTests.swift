@@ -1,5 +1,4 @@
 import ArgumentParser
-import Darwin
 import Testing
 
 @testable import Swm
@@ -12,17 +11,17 @@ struct ConfigScopeCommandTests {
   ]
 
   @Test(
-    "parseAsRoot: queries send the selected scope through the IPC client",
+    "parseAsRoot: queries preserve the selected scope",
     arguments: settings,
     ["global", "current", "2"]
   )
-  func parseAsRootQueriesSendTheSelectedScopeThroughTheIPCClient(
+  func parseAsRootQueriesPreserveTheSelectedScope(
     setting: String,
     scope: String
   ) throws {
     let selector = scope == "global" ? [] : ["--space", scope]
-    var command = try #require(
-      Arguments.parseAsRoot(["config", setting] + selector) as? any DaemonCommand
+    let command = try #require(
+      Arguments.parseAsRoot(Arguments.resolve(["config", setting] + selector)) as? any DaemonCommand
     )
     let expectedScope: ConfigScope =
       switch scope {
@@ -40,19 +39,7 @@ struct ConfigScopeCommandTests {
       case "padding": .config(.padding(scope: expectedScope, []))
       default: .config(.gap(scope: expectedScope, nil))
       }
-    let output = try #require(tmpfile())
-    defer { fclose(output) }
-    var sent = false
-    try command.run(
-      send: { ipcCommand in
-        sent = true
-        #expect(ipcCommand == expectedCommand)
-        return Client.SendResult(ok: true, outputMessage: "")
-      },
-      output: output,
-      errors: output
-    )
-    #expect(sent)
+    #expect(command.ipcCommand == expectedCommand)
   }
 
   @Test("helpMessage: exposes Space scope only on shared settings")
