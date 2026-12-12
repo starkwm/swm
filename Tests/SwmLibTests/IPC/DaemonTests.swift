@@ -16,7 +16,8 @@ struct DaemonTests {
     let daemon = Daemon(path: endpoint.path) { request in
       MainActor.assertIsolated()
       dispatched = true
-      return IPCCommandError.unsupportedCommand("unsupported test command").response(id: request.id)
+      return .failure(
+        id: request.id, message: "unsupported test command", errorCode: .unsupportedCommand)
     }
     try daemon.run()
     defer { daemon.shutdown() }

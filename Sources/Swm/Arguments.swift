@@ -112,7 +112,7 @@ struct ReloadCommand: ParsableCommand {
       execute: { path, token in
         try Config.exec(
           path: path,
-          environment: token.map { [Client.reloadTokenVariable: $0] } ?? [:]
+          environment: [Client.reloadTokenVariable: token]
         )
       },
       processID: getpid(),
@@ -122,20 +122,15 @@ struct ReloadCommand: ParsableCommand {
 
   func run(
     send: (IPCCommand) -> Client.SendResult,
-    execute: (String, String?) throws -> Void,
+    execute: (String, String) throws -> Void,
     processID: pid_t,
     errors: UnsafeMutablePointer<FILE>
   ) throws {
     let path = config ?? StartCommand.defaultConfigPath
     let begin = send(.reload(.begin(processID: processID)))
     guard begin.ok else {
-      guard begin.errorCode == .unsupportedCommand else {
-        fputs("\(begin.outputMessage)\n", errors)
-        throw ExitCode.failure
-      }
-      fputs("Warning: restart the daemon to make reloads all-or-nothing.\n", errors)
-      try clearThenRun(path: path, send: send, execute: execute, errors: errors)
-      return
+      fputs("\(begin.outputMessage)\n", errors)
+      throw ExitCode.failure
     }
 
     let token = begin.outputMessage
@@ -156,26 +151,6 @@ struct ReloadCommand: ParsableCommand {
     let commit = send(.reload(.commit(token: token)))
     guard commit.ok else {
       fputs("\(commit.outputMessage)\n", errors)
-      throw ExitCode.failure
-    }
-  }
-
-  private func clearThenRun(
-    path: String,
-    send: (IPCCommand) -> Client.SendResult,
-    execute: (String, String?) throws -> Void,
-    errors: UnsafeMutablePointer<FILE>
-  ) throws {
-    let result = send(.rule(.clear))
-    guard result.ok else {
-      fputs("\(result.outputMessage)\n", errors)
-      throw ExitCode.failure
-    }
-
-    do {
-      try execute(path, nil)
-    } catch {
-      fputs("Error: \(error)\n", errors)
       throw ExitCode.failure
     }
   }

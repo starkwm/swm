@@ -144,8 +144,7 @@ struct IPCCommandTests {
     let reload = RecordedReload(
       begin: Client.SendResult(
         ok: false,
-        outputMessage: "Error: a configuration reload is already in progress",
-        errorCode: .invalidRequest
+        outputMessage: "Error: a configuration reload is already in progress"
       )
     )
 
@@ -154,33 +153,6 @@ struct IPCCommandTests {
     }
     #expect(reload.calls == [.command(.reload(.begin(processID: 42)))])
     #expect(read(errors) == "Error: a configuration reload is already in progress\n")
-  }
-
-  @Test("reload: clears rules, then runs the file, for a daemon without reloads")
-  func reloadClearsRulesThenRunsTheFileForADaemonWithoutReloads() throws {
-    let errors = try #require(tmpfile())
-    defer { fclose(errors) }
-    let command = try #require(
-      Arguments.parseAsRoot(["reload", "--config", "/tmp/swmrc"]) as? ReloadCommand
-    )
-    let reload = RecordedReload(
-      begin: Client.SendResult(
-        ok: false,
-        outputMessage: "Error: unsupported reload command",
-        errorCode: .unsupportedCommand
-      )
-    )
-
-    try command.run(send: reload.send, execute: reload.execute, processID: 42, errors: errors)
-
-    #expect(
-      reload.calls == [
-        .command(.reload(.begin(processID: 42))),
-        .command(.rule(.clear)),
-        .exec("/tmp/swmrc", nil),
-      ]
-    )
-    #expect(read(errors) == "Warning: restart the daemon to make reloads all-or-nothing.\n")
   }
 
   private func read(_ stream: UnsafeMutablePointer<FILE>) -> String {
@@ -195,7 +167,7 @@ struct IPCCommandTests {
 private final class RecordedReload {
   enum Call: Equatable {
     case command(IPCCommand)
-    case exec(String, String?)
+    case exec(String, String)
   }
 
   private(set) var calls = [Call]()
@@ -216,7 +188,7 @@ private final class RecordedReload {
     return Client.SendResult(ok: true, outputMessage: "")
   }
 
-  func execute(_ path: String, _ token: String?) throws {
+  func execute(_ path: String, _ token: String) throws {
     calls.append(.exec(path, token))
     if executeFails { throw ConfigError.configurationFailed(status: 1) }
   }

@@ -69,13 +69,4 @@ struct ClientTests {
     }
     #expect(transactions == [nil, nil, "t"])
   }
-
-  @Test("send: reports the daemon's error code")
-  func sendReportsTheDaemonsErrorCode() {
-    let result = Client.send(.config(.gap(scope: .global, nil)), environment: [:]) { request in
-      .failure(id: request.id, message: "unsupported", errorCode: .unsupportedCommand)
-    }
-    #expect(!result.ok)
-    #expect(result.errorCode == .unsupportedCommand)
-  }
 }

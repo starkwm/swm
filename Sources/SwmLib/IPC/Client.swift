@@ -9,12 +9,9 @@ public enum Client {
 
     public let outputMessage: String
 
-    public let errorCode: IPCErrorCode?
-
-    public init(ok: Bool, outputMessage: String, errorCode: IPCErrorCode? = nil) {
+    public init(ok: Bool, outputMessage: String) {
       self.ok = ok
       self.outputMessage = outputMessage
-      self.errorCode = errorCode
     }
   }
 
@@ -35,11 +32,7 @@ public enum Client {
         throw IPCClientError.responseIDMismatch
       }
 
-      return SendResult(
-        ok: response.ok,
-        outputMessage: response.outputMessage,
-        errorCode: response.errorCode
-      )
+      return SendResult(ok: response.ok, outputMessage: response.outputMessage)
     } catch {
       let failure: IPCCommandError
       switch error {
