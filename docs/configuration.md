@@ -39,7 +39,7 @@ swm config padding [<points>] [--top <points>] [--bottom <points>] [--left <poin
 
 Built-in defaults are floating layout, focus-follows-mouse off, `0.5` master ratio, master on the left, `0.5` split ratio, split preservation off, animation disabled, and zero padding and gaps. Master and split ratios must be between `0.1` and `0.9`. Negative padding or gap values are clamped to zero.
 
-As with [space settings](spaces.md#configure-a-space), a plain number sets a value and a signed number adjusts it. `swm config gap +2` adds 2 to the global gap and applies the result to every Space, replacing any Space's own gap.
+For `master-ratio`, `split-ratio`, `gap`, and `padding`, a plain number sets a value and a signed number adjusts it. This also applies to [Space settings](spaces.md#configure-a-space). `swm config gap +2` adds 2 to the global gap and applies the result to every Space, replacing any Space's own gap.
 
 `swm config padding 8` sets all sides to 8. Side flags take precedence over the positional value, in either argument order. For example, `swm config padding 8 --top +2` adds 2 to the current global top padding and sets the other sides to 8.
 
@@ -76,7 +76,7 @@ reject `--space`.
 Window animation is disabled by default. Run
 `swm config animation-duration 0.18` to animate swaps, automatic layout reflows, and `move`, `resize`, and `grid` commands,
 or set it to `0` to finish active animations and return to instant movement.
-The accepted range is 0 through 1 second. macOS Reduce Motion overrides this setting.
+The duration is always an absolute value from 0 through 1 second. macOS Reduce Motion overrides this setting.
 Repeated relative moves and resizes accumulate against the pending destination.
 Display transfers remain instant. With animation enabled, geometry commands return
 once the movement is queued.
