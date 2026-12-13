@@ -1,3 +1,7 @@
+<p align="center">
+    <img src="docs/swm-banner.png" alt="swm" width="600">
+</p>
+
 # swm
 
 Tiling window manager for macOS.
