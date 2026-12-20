@@ -123,9 +123,7 @@ struct TilingAppliedFramesTests {
     #expect(
       harness.tiling.invariantViolations(liveWindowIDs: [1]) == [
         "layout \(layoutID(10)) holds closed window 2",
-        "layoutIDByWindowID holds closed window 2",
-        "dispositionByWindowID holds closed window 2",
-        "ruleActionsByWindowID holds closed window 2",
+        "record kept for closed window 2",
       ]
     )
   }

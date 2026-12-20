@@ -11,9 +11,7 @@ public final class Tiling {
   typealias UnavailableFactsProvider = (Set<CGWindowID>) -> Set<CGWindowID>
   typealias RuleIdentityProvider = (CGWindowID) -> WindowRuleIdentity?
 
-  static let maximumFactRetryInterval = 16
-
-  var rules = [WindowRule]()
+  var model = TilingModel()
 
   let masterLayout = MasterLayout()
   let monocleLayout = MonocleLayout()
@@ -29,34 +27,9 @@ public final class Tiling {
   let rulePlacement: RulePlacementHandler
   let ruleSpaceIDs: () -> [UInt64]
   let ruleSpaceMove: RuleSpaceMoveHandler
-  var appliedRulePlacements = [CGWindowID: WindowRulePlacement]()
-  var ruleActionsByWindowID = [CGWindowID: WindowRuleActions]()
   var scheduledReconcile: Task<Void, Never>?
   var ruleSpaceMoveTasks = [CGWindowID: Task<Void, Never>]()
-  var currentTopology: SpaceTopology?
-  var defaultState = TilingLayoutState(
-    selection: .float,
-    masterRatio: 0.5,
-    masterPlacement: .left,
-    splitRatio: 0.5,
-    preserveSplitDirections: false,
-    tree: nil,
-    omittedWindowIDs: [],
-    focusedWindowID: nil
-  )
-  var manualFloatingByWindowID = [CGWindowID: Bool]()
-  var floatingOverrideWindowIDs = Set<CGWindowID>()
-  var layoutIDByWindowID = [CGWindowID: TilingLayoutID]()
-  var fixedSizeLayoutIDByWindowID = [CGWindowID: TilingLayoutID]()
-  var dispositionByWindowID = [CGWindowID: WindowDisposition]()
-  var minimumSizeByWindowID = [CGWindowID: CGSize]()
-  var layoutsByID = [TilingLayoutID: TilingLayoutState]()
-  var dwindleAttempts = [TilingLayoutID: DwindleAttempt]()
-  var pendingFocusedWindowID: CGWindowID?
   var membershipPollingTask: Task<Void, Never>?
-  var unavailableFactWindowIDs = Set<CGWindowID>()
-  var factRetryInterval = 1
-  var factRetryCountdown = 1
 
   public convenience init(windows: Windows, spaces: Spaces) {
     self.init(
@@ -139,7 +112,7 @@ public final class Tiling {
     if let windows {
       frameReconciler?.onInteractionEnded = { [weak self] in
         guard let self else { return }
-        self.retryDwindle(Array(self.layoutsByID.keys))
+        self.retryDwindle(Array(self.model.layouts.keys))
         self.reconcileAndReflowVisibleSpaces()
       }
       frameReconciler?.monitorInteractions { point in
@@ -156,6 +129,10 @@ public final class Tiling {
     scheduledReconcile?.cancel()
     for task in ruleSpaceMoveTasks.values { task.cancel() }
   }
+
+  var rules: [WindowRule] { model.rules }
+
+  var defaultState: TilingLayoutState { model.defaults }
 
   public func initialize() {
     reconcileAndReflowVisibleSpaces()
@@ -177,8 +154,8 @@ public final class Tiling {
     TilingSettingsSnapshot(
       animationDuration: animationDuration,
       animationEasing: animationEasing,
-      defaults: defaultState.settings,
-      byLayoutID: layoutsByID.mapValues(\.settings)
+      defaults: model.defaults.settings,
+      byLayoutID: model.layouts.mapValues(\.settings)
     )
   }
 
@@ -186,15 +163,15 @@ public final class Tiling {
   func restoreSettings(_ snapshot: TilingSettingsSnapshot) -> Bool {
     setAnimationDuration(snapshot.animationDuration)
     setAnimationEasing(snapshot.animationEasing)
-    defaultState.restore(snapshot.defaults)
+    model.defaults.restore(snapshot.defaults)
     var changed = false
-    for (layoutID, state) in layoutsByID {
+    for (layoutID, state) in model.layouts {
       let settings = snapshot.byLayoutID[layoutID] ?? snapshot.defaults
       guard state.settings != settings else { continue }
       if state.selection != settings.selection {
         frameReconciler?.cancelAnimations(for: state.tree?.windowIDs ?? [])
       }
-      layoutsByID[layoutID]?.restore(settings)
+      model.layouts[layoutID]?.restore(settings)
       changed = true
     }
     return changed
@@ -224,29 +201,30 @@ public final class Tiling {
 
   func cancelAnimations() {
     frameReconciler?.cancelAnimations()
-    dwindleAttempts.removeAll()
+    model.dwindleAttempts.removeAll()
   }
 
   func layoutState(for spaceID: UInt64) -> TilingLayoutState? {
-    layoutIDs(for: spaceID).first.flatMap { layoutsByID[$0] }
+    layoutIDs(for: spaceID).first.flatMap { model.layouts[$0] }
   }
 
   func isWindowTiled(_ windowID: CGWindowID) -> Bool {
-    guard let layoutID = layoutIDByWindowID[windowID] else { return false }
-    guard let state = layoutsByID[layoutID], state.selection != .float else { return false }
-    return !floatingOverrideWindowIDs.contains(windowID)
-      && !state.omittedWindowIDs.contains(windowID)
+    guard let layoutID = model.layoutID(of: windowID) else { return false }
+    guard let state = model.layouts[layoutID], state.selection != .float else { return false }
+    return !model.isFloatingOverride(windowID) && !state.omittedWindowIDs.contains(windowID)
   }
 
   /// How the last reconcile treated a window, or `nil` when it was not part of it.
   func tilingStatus(for windowID: CGWindowID) -> WindowDisposition? {
-    guard let disposition = dispositionByWindowID[windowID] else { return nil }
+    guard let record = model.windows[windowID], let disposition = record.disposition else {
+      return nil
+    }
     guard disposition == .tiled else { return disposition }
 
-    if floatingOverrideWindowIDs.contains(windowID) {
-      return .floating(manualFloatingByWindowID[windowID] == true ? .manual : .rule)
+    if record.floatingOverride {
+      return .floating(record.manualFloating == true ? .manual : .rule)
     }
-    guard let layoutID = layoutIDByWindowID[windowID], let state = layoutsByID[layoutID] else {
+    guard let layoutID = record.layoutID, let state = model.layouts[layoutID] else {
       return .pending
     }
     return state.selection == .float ? .floating(.floatLayout) : .tiled
@@ -257,23 +235,22 @@ public final class Tiling {
   }
 
   func hiddenWindowIDs(in state: TilingLayoutState) -> Set<CGWindowID> {
-    state.omittedWindowIDs.union(floatingOverrideWindowIDs)
+    state.omittedWindowIDs.union(model.floatingOverrideWindowIDs)
   }
 
   func hiddenWindowIDs(inLayoutContaining windowID: CGWindowID) -> Set<CGWindowID> {
-    layoutIDByWindowID[windowID].flatMap { layoutsByID[$0] }.map(hiddenWindowIDs(in:)) ?? []
+    model.layoutID(of: windowID).flatMap { model.layouts[$0] }.map(hiddenWindowIDs(in:)) ?? []
   }
 
   func availableWindowIDs(in state: TilingLayoutState, floating: Bool) -> [CGWindowID] {
     (state.tree?.windowIDs ?? []).filter { windowID in
       guard !state.omittedWindowIDs.contains(windowID) else { return false }
-      return state.selection == .float
-        || floatingOverrideWindowIDs.contains(windowID) == floating
+      return state.selection == .float || model.isFloatingOverride(windowID) == floating
     }
   }
 
   func layoutIDs(for spaceID: UInt64) -> [TilingLayoutID] {
-    layoutsByID.keys.filter { $0.spaceID == spaceID }.sorted()
+    model.layouts.keys.filter { $0.spaceID == spaceID }.sorted()
   }
 }
 

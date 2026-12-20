@@ -1,6 +1,6 @@
 import CoreGraphics
 
-package struct TilingLayoutState {
+package struct TilingLayoutState: Equatable {
   package var selection: LayoutSelection
 
   package var masterRatio: CGFloat

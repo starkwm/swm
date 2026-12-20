@@ -4,9 +4,9 @@ import SwmCore
 extension Tiling {
   @discardableResult
   func swapWindow(_ windowID: CGWindowID, in direction: CardinalDirection) -> Bool {
-    guard let layoutID = layoutIDByWindowID[windowID] else { return false }
-    guard let state = layoutsByID[layoutID] else { return false }
-    if state.selection == .float || floatingOverrideWindowIDs.contains(windowID) {
+    guard let layoutID = model.layoutID(of: windowID) else { return false }
+    guard let state = model.layouts[layoutID] else { return false }
+    if state.selection == .float || model.isFloatingOverride(windowID) {
       return swapFloatingWindow(windowID, in: direction, layoutID: layoutID, state: state)
     }
     guard let framesByWindowID = layoutPlan(for: layoutID) else { return false }
@@ -27,30 +27,30 @@ extension Tiling {
   }
 
   func masterWindowID(inLayoutContaining windowID: CGWindowID) -> CGWindowID? {
-    guard let layoutID = layoutIDByWindowID[windowID] else { return nil }
-    guard let state = layoutsByID[layoutID], state.selection == .master else { return nil }
+    guard let layoutID = model.layoutID(of: windowID) else { return nil }
+    guard let state = model.layouts[layoutID], state.selection == .master else { return nil }
     return activeTree(of: state)?.windowIDs.first
   }
 
   @discardableResult
   func setWindowLayout(_ selection: WindowLayoutSelection, for windowID: CGWindowID) -> Bool {
-    guard let topology = currentTopology else { return false }
+    guard let topology = model.topology else { return false }
     guard topology.normalSpaceIDs(for: windowID).count == 1 else { return false }
-    guard let layoutID = layoutIDByWindowID[windowID] else { return false }
+    guard let layoutID = model.layoutID(of: windowID) else { return false }
 
     cancelAnimation(for: windowID)
     let shouldFloat: Bool
     switch selection {
     case .float: shouldFloat = true
     case .tile: shouldFloat = false
-    case .toggle: shouldFloat = !floatingOverrideWindowIDs.contains(windowID)
+    case .toggle: shouldFloat = !model.isFloatingOverride(windowID)
     }
-    manualFloatingByWindowID[windowID] = shouldFloat
-    if shouldFloat, layoutsByID[layoutID]?.focusedWindowID == windowID {
-      layoutsByID[layoutID]?.focusedWindowID = nil
+    model.windows[windowID, default: WindowRecord()].manualFloating = shouldFloat
+    if shouldFloat, model.layouts[layoutID]?.focusedWindowID == windowID {
+      model.layouts[layoutID]?.focusedWindowID = nil
     }
     reconcile()
-    let refreshedLayoutID = layoutIDByWindowID[windowID]
+    let refreshedLayoutID = model.layoutID(of: windowID)
     applyPlans(for: Set([layoutID, refreshedLayoutID].compactMap { $0 }).sorted())
     return true
   }
@@ -61,25 +61,23 @@ extension Tiling {
     fallbackSpaceID: UInt64? = nil
   ) -> CGWindowID? {
     let sourceLayoutID = windowID.flatMap { windowID in
-      layoutIDByWindowID[windowID]
-        ?? fixedSizeLayoutIDByWindowID[windowID].flatMap {
-          layoutsByID[$0]?.selection == .float ? $0 : nil
+      model.layoutID(of: windowID)
+        ?? model.windows[windowID]?.fixedSizeLayoutID.flatMap {
+          model.layouts[$0]?.selection == .float ? $0 : nil
         }
     }
     guard
       let layoutID = sourceLayoutID
         ?? fallbackSpaceID.flatMap({ spaceID in
           layoutIDs(for: spaceID).first {
-            currentTopology?.visibleLayoutIDs.contains($0) == true
+            model.topology?.visibleLayoutIDs.contains($0) == true
           }
         })
     else { return nil }
-    guard let state = layoutsByID[layoutID] else { return nil }
+    guard let state = model.layouts[layoutID] else { return nil }
     var windowIDs = availableWindowIDs(in: state, floating: false)
     if state.selection == .float {
-      windowIDs += fixedSizeLayoutIDByWindowID.keys.filter {
-        fixedSizeLayoutIDByWindowID[$0] == layoutID
-      }.sorted()
+      windowIDs += model.windows.filter { $0.value.fixedSizeLayoutID == layoutID }.keys.sorted()
     }
     guard let windowID, sourceLayoutID != nil else {
       return direction == .next ? windowIDs.first : windowIDs.last
@@ -120,9 +118,9 @@ extension Tiling {
 
   @discardableResult
   func toggleDwindleSplit(for windowID: CGWindowID) -> Bool {
-    guard !floatingOverrideWindowIDs.contains(windowID) else { return false }
-    guard let layoutID = layoutIDByWindowID[windowID] else { return false }
-    guard let state = layoutsByID[layoutID], state.preserveSplitDirections else { return false }
+    guard !model.isFloatingOverride(windowID) else { return false }
+    guard let layoutID = model.layoutID(of: windowID) else { return false }
+    guard let state = model.layouts[layoutID], state.preserveSplitDirections else { return false }
     guard let context = dwindleContext(layoutID) else { return false }
     let hiddenWindowIDs = hiddenWindowIDs(in: state)
     return mutateTree(containing: windowID, requiring: .dwindle) { tree in
@@ -151,16 +149,16 @@ extension Tiling {
     focus: Bool = false,
     _ mutation: (inout TilingTree) -> Bool
   ) -> Bool {
-    guard !floatingOverrideWindowIDs.contains(windowID) else { return false }
-    guard let layoutID = layoutIDByWindowID[windowID] else { return false }
-    guard var state = layoutsByID[layoutID], state.selection != .float else { return false }
+    guard !model.isFloatingOverride(windowID) else { return false }
+    guard let layoutID = model.layoutID(of: windowID) else { return false }
+    guard var state = model.layouts[layoutID], state.selection != .float else { return false }
     if let selection, state.selection != selection { return false }
     guard var tree = state.tree, mutation(&tree) else { return false }
 
     retryDwindle([layoutID])
     state.tree = tree
     if focus { state.focusedWindowID = windowID }
-    layoutsByID[layoutID] = state
+    model.layouts[layoutID] = state
     applyPlans(for: [layoutID])
     return true
   }
@@ -171,7 +169,7 @@ extension Tiling {
     layoutID: TilingLayoutID,
     state: TilingLayoutState
   ) -> Bool {
-    guard currentTopology?.visibleLayoutIDs.contains(layoutID) == true else { return false }
+    guard model.topology?.visibleLayoutIDs.contains(layoutID) == true else { return false }
     guard let frameReconciler else { return false }
 
     let framesByWindowID = frameReconciler.frames(

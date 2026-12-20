@@ -28,7 +28,7 @@ extension Tiling {
   }
 
   func changeMasterRatioForAllSpaces(_ change: LayoutRatioChange) {
-    let ratio = change.applying(to: defaultState.masterRatio)
+    let ratio = change.applying(to: model.defaults.masterRatio)
     updateAllLayouts(reflowing: .master) { $0.masterRatio = ratio }
   }
 
@@ -60,7 +60,7 @@ extension Tiling {
   }
 
   func changeSplitRatioForAllSpaces(_ change: LayoutRatioChange) {
-    let ratio = change.applying(to: defaultState.splitRatio)
+    let ratio = change.applying(to: model.defaults.splitRatio)
     updateAllLayouts(reflowing: .dwindle) { $0.setSplitRatio(ratio) }
   }
 
@@ -80,13 +80,13 @@ extension Tiling {
   }
 
   func reflowVisibleSpaces() {
-    guard let currentTopology else { return }
-    applyPlans(for: currentTopology.visibleLayoutIDs.sorted())
+    guard let topology = model.topology else { return }
+    applyPlans(for: topology.visibleLayoutIDs.sorted())
   }
 
   func layoutPlan(for layoutID: TilingLayoutID) -> [CGWindowID: CGRect]? {
-    guard var state = layoutsByID[layoutID], state.selection != .float else { return nil }
-    guard let topology = currentTopology, topology.visibleLayoutIDs.contains(layoutID) else {
+    guard var state = model.layouts[layoutID], state.selection != .float else { return nil }
+    guard let topology = model.topology, topology.visibleLayoutIDs.contains(layoutID) else {
       return nil
     }
     guard let display = topology.displaysByID[layoutID.displayID] else { return nil }
@@ -98,9 +98,9 @@ extension Tiling {
         bounds: display.visibleFrame,
         settings: spaceSettings,
         hiding: hiddenWindowIDs(in: state),
-        minimumSizes: minimumSizeByWindowID
+        minimumSizes: model.minimumSizes
       )
-      layoutsByID[layoutID] = state
+      model.layouts[layoutID] = state
     }
     let activeTree = activeTree(of: state)
 
@@ -114,7 +114,7 @@ extension Tiling {
         settings: spaceSettings,
         masterRatio: state.masterRatio,
         placement: state.masterPlacement,
-        minimumSizes: minimumSizeByWindowID
+        minimumSizes: model.minimumSizes
       )
     case .monocle:
       return monocleLayout.layout(
@@ -127,7 +127,7 @@ extension Tiling {
         tree: activeTree,
         in: display.visibleFrame,
         settings: spaceSettings,
-        minimumSizes: minimumSizeByWindowID
+        minimumSizes: model.minimumSizes
       )
     }
   }
@@ -135,14 +135,16 @@ extension Tiling {
   func applyPlans(for layoutIDs: some Sequence<TilingLayoutID>) {
     for layoutID in layoutIDs {
       guard let frames = layoutPlan(for: layoutID) else {
-        if let context = dwindleContext(layoutID), dwindleAttempts[layoutID]?.context != context {
+        if let context = dwindleContext(layoutID),
+          model.dwindleAttempts[layoutID]?.context != context
+        {
           frameReconciler?.cancelAnimations(for: context.tree?.windowIDs ?? [])
-          dwindleAttempts[layoutID] = DwindleAttempt(context: context)
+          startDwindleAttempt(layoutID, context: context)
           logUnsatisfiedDwindle(layoutID)
         }
         continue
       }
-      if layoutsByID[layoutID]?.selection == .dwindle {
+      if model.layouts[layoutID]?.selection == .dwindle {
         applyDwindle(layoutID, frames: frames)
       } else {
         frameReconciler?.apply(frames)
@@ -151,8 +153,8 @@ extension Tiling {
   }
 
   func dwindleContext(_ id: TilingLayoutID) -> DwindleContext? {
-    guard let state = layoutsByID[id], state.selection == .dwindle,
-      let topology = currentTopology, topology.visibleLayoutIDs.contains(id),
+    guard let state = model.layouts[id], state.selection == .dwindle,
+      let topology = model.topology, topology.visibleLayoutIDs.contains(id),
       let display = topology.displaysByID[id.displayID]
     else { return nil }
     let tree = activeTree(of: state)
@@ -161,7 +163,7 @@ extension Tiling {
       tree: tree,
       bounds: display.visibleFrame,
       settings: spaces.settings(for: id.spaceID),
-      minimumSizes: minimumSizeByWindowID.filter { windowIDs.contains($0.key) }
+      minimumSizes: model.minimumSizes.filter { windowIDs.contains($0.key) }
     )
   }
 
@@ -169,7 +171,7 @@ extension Tiling {
   /// layouts make room for it.
   func recordRefusedFrame(for windowID: CGWindowID, target: CGRect, actual: CGRect) {
     let tolerance: CGFloat = 1
-    let previous = minimumSizeByWindowID[windowID] ?? .zero
+    let previous = model.windows[windowID]?.minimumSize ?? .zero
     var minimum = previous
     if actual.width > target.width + tolerance {
       minimum.width = max(minimum.width, actual.width)
@@ -179,13 +181,13 @@ extension Tiling {
     }
     guard minimum != previous else { return }
 
-    minimumSizeByWindowID[windowID] = minimum
+    model.windows[windowID, default: WindowRecord()].minimumSize = minimum
     log("window minimum size id: \(windowID) \(minimum.width)x\(minimum.height)")
     // Refit once the whole dwindle batch reports, so every refusal in it shapes one layout.
-    if let id = layoutIDByWindowID[windowID], let attempt = dwindleAttempts[id], attempt.isPending,
-      attempt.context.tree?.windowIDs.contains(windowID) == true
+    if let id = model.layoutID(of: windowID), let attempt = model.dwindleAttempts[id],
+      attempt.isPending, attempt.context.tree?.windowIDs.contains(windowID) == true
     {
-      attempt.needsRefit = true
+      model.dwindleAttempts[id]?.needsRefit = true
       return
     }
     scheduleReconcileAndReflow()
@@ -193,20 +195,21 @@ extension Tiling {
 
   func retryDwindle(_ ids: some Sequence<TilingLayoutID>) {
     for id in ids {
-      dwindleAttempts.removeValue(forKey: id)
-      frameReconciler?.cancelAnimations(for: layoutsByID[id]?.tree?.windowIDs ?? [])
+      model.dwindleAttempts.removeValue(forKey: id)
+      frameReconciler?.cancelAnimations(for: model.layouts[id]?.tree?.windowIDs ?? [])
     }
   }
 
   private func applyDwindle(_ id: TilingLayoutID, frames: [CGWindowID: CGRect]) {
     guard let context = dwindleContext(id), !frames.isEmpty else { return }
-    if dwindleAttempts[id]?.context == context { return }
-    let attempt = DwindleAttempt(context: context)
-    dwindleAttempts[id] = attempt
+    if model.dwindleAttempts[id]?.context == context { return }
+    let number = startDwindleAttempt(id, context: context)
 
     frameReconciler?.apply(frames) { [weak self] results in
-      guard let self, self.dwindleAttempts[id] === attempt else { return }
+      guard let self, var attempt = self.model.dwindleAttempts[id], attempt.number == number
+      else { return }
       attempt.isPending = false
+      defer { self.model.dwindleAttempts[id] = attempt }
       if attempt.needsRefit {
         self.scheduleReconcileAndReflow()
         return
@@ -215,6 +218,14 @@ extension Tiling {
       attempt.verified = results.values.allSatisfy { $0 }
       if !attempt.verified { self.logUnsatisfiedDwindle(id) }
     }
+  }
+
+  @discardableResult
+  private func startDwindleAttempt(_ id: TilingLayoutID, context: DwindleContext) -> Int {
+    let number = model.nextDwindleAttemptNumber
+    model.nextDwindleAttemptNumber += 1
+    model.dwindleAttempts[id] = DwindleAttempt(number: number, context: context)
+    return number
   }
 
   private func logUnsatisfiedDwindle(_ id: TilingLayoutID) {
@@ -232,9 +243,9 @@ extension Tiling {
 
     retryDwindle(layoutIDs)
     for layoutID in layoutIDs {
-      guard var state = layoutsByID[layoutID] else { continue }
+      guard var state = model.layouts[layoutID] else { continue }
       update(&state)
-      layoutsByID[layoutID] = state
+      model.layouts[layoutID] = state
     }
     if let selection {
       applyPlans(for: layoutIDs, matching: selection)
@@ -246,9 +257,9 @@ extension Tiling {
     reflowing selection: LayoutSelection?,
     _ update: (inout TilingLayoutState) -> Void
   ) {
-    retryDwindle(Array(layoutsByID.keys))
-    update(&defaultState)
-    layoutsByID = layoutsByID.mapValues { currentState in
+    retryDwindle(Array(model.layouts.keys))
+    update(&model.defaults)
+    model.layouts = model.layouts.mapValues { currentState in
       var state = currentState
       update(&state)
       return state
@@ -268,30 +279,14 @@ extension Tiling {
   }
 
   private func reflowVisibleLayouts(matching selection: LayoutSelection) {
-    guard let currentTopology else { return }
-    applyPlans(for: currentTopology.visibleLayoutIDs.sorted(), matching: selection)
+    guard let topology = model.topology else { return }
+    applyPlans(for: topology.visibleLayoutIDs.sorted(), matching: selection)
   }
 
   private func applyPlans(
     for layoutIDs: some Sequence<TilingLayoutID>,
     matching selection: LayoutSelection
   ) {
-    applyPlans(for: layoutIDs.filter { layoutsByID[$0]?.selection == selection })
+    applyPlans(for: layoutIDs.filter { model.layouts[$0]?.selection == selection })
   }
-}
-
-struct DwindleContext: Equatable {
-  let tree: TilingTree?
-  let bounds: CGRect
-  let settings: SpaceSettings
-  let minimumSizes: [CGWindowID: CGSize]
-}
-
-final class DwindleAttempt {
-  let context: DwindleContext
-  var verified = false
-  var isPending = true
-  var needsRefit = false
-
-  init(context: DwindleContext) { self.context = context }
 }
