@@ -71,7 +71,6 @@ struct IPCCommandDispatcher {
     case .config(let command):
       return ConfigCommandHandler(
         windows: windows,
-        spaces: spaces,
         tiling: tiling
       ).dispatch(id: request.id, command: command)
 
@@ -104,14 +103,14 @@ struct IPCCommandDispatcher {
   ) async throws {
     let snapshot = try await SpaceActivation.shared.activate(index: index)
     if let focusedID = snapshot.activeSpaceID,
-      focusedID.rawValue != spaces.currentActiveSpaceID,
+      focusedID.rawValue != tiling.model.activeSpace.current,
       let focusedSpace = snapshot.displays.flatMap(\.spaces).first(where: { $0.id == focusedID })
     {
       Events.shared.handle(
         .space(.changed(Space(id: focusedID.rawValue, type: SwmCore.SpaceType(focusedSpace.type))))
       )
     } else {
-      SpaceLifecycleHandler(spaces: spaces, windows: windows, tiling: tiling)
+      SpaceLifecycleHandler(windows: windows, tiling: tiling)
         .refresh()
     }
   }

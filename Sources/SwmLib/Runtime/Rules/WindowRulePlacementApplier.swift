@@ -6,7 +6,6 @@ struct WindowRulePlacementApplier {
   static func displayIDs() -> [String] { NSScreen.arrangedScreens.map(\.uuid) }
 
   let windows: Windows
-  let spaces: Spaces
 
   var source: (Window) -> (frame: CGRect, bounds: CGRect)? = { window in
     guard let frame = window.frame(),
@@ -24,7 +23,8 @@ struct WindowRulePlacementApplier {
   func apply(
     _ placement: WindowRulePlacement,
     to windowID: CGWindowID,
-    destination: TilingLayoutID
+    destination: TilingLayoutID,
+    settings: SpaceSettings
   ) -> WindowRulePlacementResult {
     guard let window = windows.window(by: windowID), let (frame, bounds) = source(window),
       let target = targetBounds(destination.displayID)
@@ -34,7 +34,7 @@ struct WindowRulePlacementApplier {
         from: frame,
         sourceBounds: bounds,
         targetBounds: target,
-        settings: spaces.settings(for: destination.spaceID)
+        settings: settings
       )
     else { return .failed }
     let result = setFrame(window, targetFrame, frame)

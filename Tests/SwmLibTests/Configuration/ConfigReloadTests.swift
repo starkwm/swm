@@ -30,7 +30,7 @@ struct ConfigReloadTests {
   func commitAnIdenticalRuleSetDoesNotPlaceMatchingWindowsAgain() async throws {
     var placements = 0
     let fixture = ReloadFixture(
-      tiling: makeTiling(rulePlacement: { _, _, _ in
+      tiling: makeTiling(rulePlacement: { _, _, _, _ in
         placements += 1
         return .applied
       })
@@ -78,7 +78,7 @@ struct ConfigReloadTests {
     tiling.initialize()
     let fixture = ReloadFixture(tiling: tiling)
     #expect(await fixture.send(.config(.gap(scope: .global, .absolute(4)))).ok)
-    tiling.spaces.activeSpaceDidChange(to: 10)
+    tiling.activeSpaceDidChange(to: 10)
     let before = try await fixture.settings()
     let token = try await fixture.begin()
 

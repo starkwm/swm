@@ -91,7 +91,7 @@ extension Tiling {
     }
     guard let display = topology.displaysByID[layoutID.displayID] else { return nil }
 
-    let spaceSettings = spaces.settings(for: layoutID.spaceID)
+    let spaceSettings = model.spaceSettings.settings(for: layoutID.spaceID)
     if state.selection == .dwindle, state.preserveSplitDirections {
       state.tree = dwindleLayout.resolvingSplitDirections(
         in: state.tree,
@@ -162,7 +162,7 @@ extension Tiling {
     return DwindleContext(
       tree: tree,
       bounds: display.visibleFrame,
-      settings: spaces.settings(for: id.spaceID),
+      settings: model.spaceSettings.settings(for: id.spaceID),
       minimumSizes: model.minimumSizes.filter { windowIDs.contains($0.key) }
     )
   }

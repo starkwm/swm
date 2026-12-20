@@ -3,15 +3,16 @@ import SwmCore
 
 @MainActor
 public final class Tiling {
-  typealias RulePlacementHandler = (WindowRulePlacement, CGWindowID, TilingLayoutID) ->
-    WindowRulePlacementResult
+  typealias RulePlacementHandler = (
+    WindowRulePlacement, CGWindowID, TilingLayoutID, SpaceSettings
+  ) -> WindowRulePlacementResult
   typealias RuleSpaceMoveHandler = (CGWindowID, Int) async throws -> Void
   typealias SnapshotProvider = () -> TilingReconciliationSnapshot
   typealias WindowSpaceMembershipProvider = () -> [CGWindowID: Set<UInt64>]
   typealias UnavailableFactsProvider = (Set<CGWindowID>) -> Set<CGWindowID>
   typealias RuleIdentityProvider = (CGWindowID) -> WindowRuleIdentity?
 
-  var model = TilingModel()
+  var model: TilingModel
 
   let masterLayout = MasterLayout()
   let monocleLayout = MonocleLayout()
@@ -78,17 +79,17 @@ public final class Tiling {
     self.ruleSpaceMove =
       ruleSpaceMove ?? { windowID, index in
         guard let windows else { return }
-        try await WindowRulePlacementApplier(windows: windows, spaces: spaces)
-          .move(windowID, toSpace: index)
+        try await WindowRulePlacementApplier(windows: windows).move(windowID, toSpace: index)
       }
     self.rulePlacement =
-      rulePlacement ?? { placement, windowID, destination in
+      rulePlacement ?? { placement, windowID, destination, settings in
         guard let windows else { return .deferred }
-        return WindowRulePlacementApplier(windows: windows, spaces: spaces)
-          .apply(placement, to: windowID, destination: destination)
+        return WindowRulePlacementApplier(windows: windows)
+          .apply(placement, to: windowID, destination: destination, settings: settings)
       }
     self.snapshot = snapshot
     self.spaces = spaces
+    model = TilingModel(activeSpaceID: spaces.initialActiveSpaceID)
     self.windows = windows
     self.frameReconciler = frameReconciler
     self.windowSpaceMembership =
@@ -133,6 +134,23 @@ public final class Tiling {
   var rules: [WindowRule] { model.rules }
 
   var defaultState: TilingLayoutState { model.defaults }
+
+  func activeSpaceDidChange(to spaceID: UInt64) {
+    model.activeSpace.update(to: spaceID)
+  }
+
+  func activeSpaceBecameUnavailable() {
+    model.activeSpace.invalidate()
+  }
+
+  /// The active Space, read from the window server when no Space event has reported it.
+  func resolveActiveSpaceID() -> UInt64? {
+    if let id = model.activeSpace.current { return id }
+    guard let id = spaces.activeSpaceProvider() else { return nil }
+
+    model.activeSpace.update(to: id)
+    return id
+  }
 
   public func initialize() {
     reconcileAndReflowVisibleSpaces()

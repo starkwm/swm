@@ -32,18 +32,11 @@ public final class Spaces {
     )
   }
 
-  var currentActiveSpaceID: UInt64? {
-    activeSpace.current
-  }
+  /// The active Space when swm started, before any Space event arrived.
+  let initialActiveSpaceID: UInt64?
 
-  var lastActiveSpaceID: UInt64? {
-    activeSpace.last
-  }
-
-  private(set) var activeSpace: TrackedState<UInt64>
-  private(set) var defaultSettings = SpaceSettings.defaults
-  private var settingsBySpaceID = [UInt64: SpaceSettings]()
-  private let activeSpaceProvider: () -> UInt64?
+  /// Reads the active Space from the window server.
+  let activeSpaceProvider: () -> UInt64?
 
   public convenience init() throws {
     _ = try WindowServerClient.spaceClient.get()
@@ -52,33 +45,8 @@ public final class Spaces {
   }
 
   init(activeSpaceID: UInt64?, activeSpaceProvider: @escaping () -> UInt64? = { nil }) {
-    activeSpace = TrackedState(current: activeSpaceID)
+    initialActiveSpaceID = activeSpaceID
     self.activeSpaceProvider = activeSpaceProvider
-  }
-
-  func activeSpaceDidChange(to spaceID: UInt64) {
-    activeSpace.update(to: spaceID)
-  }
-
-  func activeSpaceBecameUnavailable() {
-    activeSpace.invalidate()
-  }
-
-  func restoreActiveSpace(_ spaceID: UInt64) {
-    guard activeSpace.current == nil else { return }
-    activeSpace.update(to: spaceID)
-  }
-
-  func resolveActiveSpaceID() -> UInt64? {
-    if let id = activeSpace.current { return id }
-    guard let id = activeSpaceProvider() else { return nil }
-
-    activeSpace.update(to: id)
-    return id
-  }
-
-  func settings(for spaceID: UInt64) -> SpaceSettings {
-    settingsBySpaceID[spaceID] ?? defaultSettings
   }
 
   func snapshotTopology(
@@ -127,33 +95,5 @@ public final class Spaces {
       log("could not capture Space topology: \(error)", level: .warn)
       return nil
     }
-  }
-
-  func updateAllSettings(_ transform: (inout SpaceSettings) -> Void) {
-    transform(&defaultSettings)
-    for id in settingsBySpaceID.keys {
-      transform(&settingsBySpaceID[id, default: defaultSettings])
-    }
-  }
-
-  func settingsSnapshot() -> SpaceSettingsSnapshot {
-    SpaceSettingsSnapshot(defaults: defaultSettings, bySpaceID: settingsBySpaceID)
-  }
-
-  func restoreSettings(_ snapshot: SpaceSettingsSnapshot) {
-    defaultSettings = snapshot.defaults
-    settingsBySpaceID = snapshot.bySpaceID
-  }
-
-  func retainSettings(for spaceIDs: Set<UInt64>) {
-    settingsBySpaceID = settingsBySpaceID.filter { spaceIDs.contains($0.key) }
-  }
-
-  func setPadding(_ padding: SpacePadding, for spaceID: UInt64) {
-    settingsBySpaceID[spaceID, default: defaultSettings].padding = padding
-  }
-
-  func setGap(_ gap: Int, for spaceID: UInt64) {
-    settingsBySpaceID[spaceID, default: defaultSettings].gap = max(0, gap)
   }
 }

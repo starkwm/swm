@@ -127,7 +127,7 @@ extension WindowCommandHandler {
       throw IPCCommandError.internalError("could not grid window: \(window.id)")
     }
 
-    let settings = spaces.settings(for: spaceID)
+    let settings = tiling.model.spaceSettings.settings(for: spaceID)
     let bounds = screen.axVisibleFrame
     guard let targetFrame = grid.frame(in: bounds, settings: settings) else {
       throw IPCCommandError.invalidRequest("window grid has no usable bounds")

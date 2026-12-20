@@ -1,4 +1,4 @@
-package struct TrackedState<Value: Equatable>: CustomStringConvertible {
+package struct TrackedState<Value: Equatable>: Equatable, CustomStringConvertible {
   package private(set) var current: Value?
 
   package private(set) var last: Value?
