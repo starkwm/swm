@@ -29,7 +29,7 @@ extension Tiling {
   func masterWindowID(inLayoutContaining windowID: CGWindowID) -> CGWindowID? {
     guard let layoutID = model.layoutID(of: windowID) else { return nil }
     guard let state = model.layouts[layoutID], state.selection == .master else { return nil }
-    return activeTree(of: state)?.windowIDs.first
+    return model.activeTree(of: state)?.windowIDs.first
   }
 
   @discardableResult
@@ -75,7 +75,7 @@ extension Tiling {
         })
     else { return nil }
     guard let state = model.layouts[layoutID] else { return nil }
-    var windowIDs = availableWindowIDs(in: state, floating: false)
+    var windowIDs = model.availableWindowIDs(in: state, floating: false)
     if state.selection == .float {
       windowIDs += model.windows.filter { $0.value.fixedSizeLayoutID == layoutID }.keys.sorted()
     }
@@ -108,7 +108,7 @@ extension Tiling {
     for windowID: CGWindowID
   ) -> CGFloat? {
     var ratio: CGFloat?
-    let hiddenWindowIDs = hiddenWindowIDs(inLayoutContaining: windowID)
+    let hiddenWindowIDs = model.hiddenWindowIDs(inLayoutContaining: windowID)
     _ = mutateTree(containing: windowID, requiring: .dwindle) {
       ratio = $0.changeSplitRatio(change, containing: windowID, hiding: hiddenWindowIDs)
       return ratio != nil
@@ -121,11 +121,11 @@ extension Tiling {
     guard !model.isFloatingOverride(windowID) else { return false }
     guard let layoutID = model.layoutID(of: windowID) else { return false }
     guard let state = model.layouts[layoutID], state.preserveSplitDirections else { return false }
-    guard let context = dwindleContext(layoutID) else { return false }
-    let hiddenWindowIDs = hiddenWindowIDs(in: state)
+    guard let context = model.dwindleContext(layoutID) else { return false }
+    let hiddenWindowIDs = model.hiddenWindowIDs(in: state)
     return mutateTree(containing: windowID, requiring: .dwindle) { tree in
       tree =
-        dwindleLayout.resolvingSplitDirections(
+        DwindleLayout().resolvingSplitDirections(
           in: tree,
           bounds: context.bounds,
           settings: context.settings,
@@ -137,7 +137,7 @@ extension Tiling {
 
   @discardableResult
   func swapDwindleSplit(for windowID: CGWindowID) -> Bool {
-    let hiddenWindowIDs = hiddenWindowIDs(inLayoutContaining: windowID)
+    let hiddenWindowIDs = model.hiddenWindowIDs(inLayoutContaining: windowID)
     return mutateTree(containing: windowID, requiring: .dwindle) {
       $0.swapSplit(containing: windowID, hiding: hiddenWindowIDs)
     }
@@ -173,7 +173,7 @@ extension Tiling {
     guard let frameReconciler else { return false }
 
     let framesByWindowID = frameReconciler.frames(
-      for: availableWindowIDs(in: state, floating: true)
+      for: model.availableWindowIDs(in: state, floating: true)
     )
     guard
       let sourceFrame = framesByWindowID[windowID],

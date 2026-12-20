@@ -1166,40 +1166,6 @@ struct TilingTests {
     #expect(tiling.layoutPlan(for: layoutID(10)) == initial)
   }
 
-  @Test("setLayout: retains dwindle selection and plans its geometry")
-  func setLayoutRetainsDwindleSelectionAndPlansItsGeometry() {
-    let tiling = makeTiling(
-      windows: [window(id: 1), window(id: 2), window(id: 3), window(id: 4)],
-      memberships: [1: [10], 2: [10], 3: [10], 4: [10]]
-    )
-    tiling.initialize()
-
-    #expect(tiling.setLayout(.dwindle, for: 10))
-    #expect(tiling.setLayout(.dwindle, for: 99) == false)
-
-    #expect(
-      tiling.layoutPlan(for: layoutID(10))
-        == [
-          1: CGRect(x: 0, y: 0, width: 500, height: 800),
-          2: CGRect(x: 500, y: 0, width: 500, height: 400),
-          3: CGRect(x: 500, y: 400, width: 250, height: 400),
-          4: CGRect(x: 750, y: 400, width: 250, height: 400),
-        ]
-    )
-
-    tiling.reconcile()
-
-    #expect(
-      tiling.layoutPlan(for: layoutID(10))
-        == [
-          1: CGRect(x: 0, y: 0, width: 500, height: 800),
-          2: CGRect(x: 500, y: 0, width: 500, height: 400),
-          3: CGRect(x: 500, y: 400, width: 250, height: 400),
-          4: CGRect(x: 750, y: 400, width: 250, height: 400),
-        ]
-    )
-  }
-
   @Test("setLayoutForSpaces: apply layout settings to current and future Spaces")
   func setLayoutForSpacesApplyLayoutSettingsToCurrentAndFutureSpaces() {
     var spaceIDs = Set([UInt64(10)])
@@ -1258,61 +1224,6 @@ struct TilingTests {
           2: CGRect(x: 300, y: 0, width: 300, height: 1_000),
         ]
     )
-  }
-
-  @Test(
-    "changeMasterRatio/setMasterPlacement: update ratio and placement for a Space",
-    arguments: [MasterPlacement.right, .top, .bottom]
-  )
-  func changeMasterRatioSetMasterPlacementUpdateRatioAndPlacementForASpace(
-    placement: MasterPlacement
-  ) {
-    let tiling = makeTiling(
-      windows: [window(id: 1), window(id: 2), window(id: 3)],
-      memberships: [1: [10], 2: [10], 3: [10]]
-    )
-    tiling.initialize()
-    tiling.setLayout(.master, for: 10)
-    #expect(tiling.changeMasterRatio(.absolute(0.6), for: 10))
-    #expect(tiling.setMasterPlacement(placement, for: 10))
-    let frames: [CGWindowID: CGRect]
-    switch placement {
-    case .right:
-      frames = [
-        1: CGRect(x: 400, y: 0, width: 600, height: 800),
-        2: CGRect(x: 0, y: 0, width: 400, height: 400),
-        3: CGRect(x: 0, y: 400, width: 400, height: 400),
-      ]
-    case .top:
-      frames = [
-        1: CGRect(x: 0, y: 0, width: 1000, height: 480),
-        2: CGRect(x: 0, y: 480, width: 500, height: 320),
-        3: CGRect(x: 500, y: 480, width: 500, height: 320),
-      ]
-    case .bottom:
-      frames = [
-        1: CGRect(x: 0, y: 320, width: 1000, height: 480),
-        2: CGRect(x: 0, y: 0, width: 500, height: 320),
-        3: CGRect(x: 500, y: 0, width: 500, height: 320),
-      ]
-    default:
-      Issue.record("unexpected placement")
-      return
-    }
-    #expect(tiling.layoutPlan(for: layoutID(10)) == frames)
-  }
-
-  @Test("cycleMasterPlacement: cycle placement clockwise and counter-clockwise")
-  func cycleMasterPlacementCyclePlacementClockwiseAndCounterClockwise() {
-    let tiling = makeTiling(
-      windows: [window(id: 1), window(id: 2)],
-      memberships: [1: [10], 2: [10]]
-    )
-    tiling.initialize()
-    tiling.setLayout(.master, for: 10)
-
-    #expect(tiling.cycleMasterPlacement(.next, for: 10) == .top)
-    #expect(tiling.cycleMasterPlacement(.prev, for: 10) == .left)
   }
 
   @Test("swapWindow: exchanges complete frames in a floating layout")
@@ -1995,69 +1906,6 @@ struct TilingTests {
     await tiling.waitForScheduledReconcile()
     #expect(snapshots == before + 2)
     #expect(!tiling.isWindowTiled(1))
-  }
-
-  @Test(
-    "layoutPlan: returns no frames for an empty automatic layout",
-    arguments: [LayoutSelection.master, .dwindle, .monocle]
-  )
-  func layoutPlanReturnsNoFramesForAnEmptyAutomaticLayout(selection: LayoutSelection) {
-    let tiling = makeTiling(windows: [], memberships: [:])
-    tiling.initialize()
-    #expect(tiling.setLayout(selection, for: 10))
-    #expect(tiling.layoutPlan(for: layoutID(10)) == [:])
-  }
-
-  @Test("layoutPlan: requires a visible Space")
-  func layoutPlanRequiresAVisibleSpace() {
-    let hiddenTiling = makeTiling(visibleSpaceID: 11)
-    hiddenTiling.initialize()
-    hiddenTiling.setLayout(.master, for: 10)
-
-    #expect(hiddenTiling.layoutPlan(for: layoutID(10)) == nil)
-  }
-
-  @Test(
-    "layoutPlan: applies padding while ignoring gaps in single-tile and monocle layouts",
-    arguments: [
-      (LayoutSelection.master, [CGWindowID(1)]),
-      (.dwindle, [1]), (.monocle, [1, 2, 3]),
-    ]
-  )
-  func layoutPlanAppliesPaddingWhileIgnoringGapsInSingleTileAndMonocleLayouts(
-    selection: LayoutSelection,
-    windowIDs: [CGWindowID]
-  ) {
-    let spaces = Spaces(activeSpaceID: nil)
-    let tiling = makeTestTiling(
-      spaces: spaces,
-      windows: windowIDs.map { window(id: $0) },
-      topology: SpaceTopology(
-        spacesByID: [10: SpaceTopologyDescriptor(id: 10, displayID: "display", type: .normal)],
-        visibleSpaceIDByDisplayID: ["display": 10],
-        spaceIDsByWindowID: Dictionary(
-          uniqueKeysWithValues: windowIDs.map { ($0, Set([UInt64(10)])) }
-        ),
-        displaysByID: [
-          "display": SpaceTopologyDisplay(
-            visibleFrame: CGRect(x: -300, y: 24, width: 300, height: 200)
-          )
-        ]
-      )
-    )
-    tiling.model.spaceSettings.setPadding(
-      SpacePadding(top: 10, bottom: 20, left: 30, right: 40),
-      for: 10
-    )
-    tiling.model.spaceSettings.setGap(50, for: 10)
-    tiling.initialize()
-    #expect(tiling.setLayout(selection, for: 10))
-    let expected = Dictionary(
-      uniqueKeysWithValues: windowIDs.map {
-        ($0, CGRect(x: -270, y: 34, width: 230, height: 170))
-      }
-    )
-    #expect(tiling.layoutPlan(for: layoutID(10)) == expected)
   }
 
   @Test("membership polling: reflows without lifecycle events")

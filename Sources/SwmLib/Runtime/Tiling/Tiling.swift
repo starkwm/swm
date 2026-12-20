@@ -14,9 +14,6 @@ public final class Tiling {
 
   var model: TilingModel
 
-  let masterLayout = MasterLayout()
-  let monocleLayout = MonocleLayout()
-  let dwindleLayout = DwindleLayout()
   let snapshot: SnapshotProvider
   let spaces: Spaces
   let windows: Windows?
@@ -181,18 +178,13 @@ public final class Tiling {
   func restoreSettings(_ snapshot: TilingSettingsSnapshot) -> Bool {
     setAnimationDuration(snapshot.animationDuration)
     setAnimationEasing(snapshot.animationEasing)
-    model.defaults.restore(snapshot.defaults)
-    var changed = false
-    for (layoutID, state) in model.layouts {
-      let settings = snapshot.byLayoutID[layoutID] ?? snapshot.defaults
-      guard state.settings != settings else { continue }
-      if state.selection != settings.selection {
-        frameReconciler?.cancelAnimations(for: state.tree?.windowIDs ?? [])
-      }
-      model.layouts[layoutID]?.restore(settings)
-      changed = true
+    return update {
+      $0.restoreLayoutSettings(
+        defaults: snapshot.defaults,
+        byLayoutID: snapshot.byLayoutID,
+        effects: &$1
+      )
     }
-    return changed
   }
 
   func destinationFrame(for windowID: CGWindowID) -> CGRect? {
@@ -223,52 +215,60 @@ public final class Tiling {
   }
 
   func layoutState(for spaceID: UInt64) -> TilingLayoutState? {
-    layoutIDs(for: spaceID).first.flatMap { model.layouts[$0] }
+    model.layoutState(for: spaceID)
   }
 
   func isWindowTiled(_ windowID: CGWindowID) -> Bool {
-    guard let layoutID = model.layoutID(of: windowID) else { return false }
-    guard let state = model.layouts[layoutID], state.selection != .float else { return false }
-    return !model.isFloatingOverride(windowID) && !state.omittedWindowIDs.contains(windowID)
+    model.isWindowTiled(windowID)
   }
 
   /// How the last reconcile treated a window, or `nil` when it was not part of it.
   func tilingStatus(for windowID: CGWindowID) -> WindowDisposition? {
-    guard let record = model.windows[windowID], let disposition = record.disposition else {
-      return nil
-    }
-    guard disposition == .tiled else { return disposition }
-
-    if record.floatingOverride {
-      return .floating(record.manualFloating == true ? .manual : .rule)
-    }
-    guard let layoutID = record.layoutID, let state = model.layouts[layoutID] else {
-      return .pending
-    }
-    return state.selection == .float ? .floating(.floatLayout) : .tiled
-  }
-
-  func activeTree(of state: TilingLayoutState) -> TilingTree? {
-    state.tree?.removing(hiddenWindowIDs(in: state))
-  }
-
-  func hiddenWindowIDs(in state: TilingLayoutState) -> Set<CGWindowID> {
-    state.omittedWindowIDs.union(model.floatingOverrideWindowIDs)
-  }
-
-  func hiddenWindowIDs(inLayoutContaining windowID: CGWindowID) -> Set<CGWindowID> {
-    model.layoutID(of: windowID).flatMap { model.layouts[$0] }.map(hiddenWindowIDs(in:)) ?? []
-  }
-
-  func availableWindowIDs(in state: TilingLayoutState, floating: Bool) -> [CGWindowID] {
-    (state.tree?.windowIDs ?? []).filter { windowID in
-      guard !state.omittedWindowIDs.contains(windowID) else { return false }
-      return state.selection == .float || model.isFloatingOverride(windowID) == floating
-    }
+    model.tilingStatus(for: windowID)
   }
 
   func layoutIDs(for spaceID: UInt64) -> [TilingLayoutID] {
-    model.layouts.keys.filter { $0.spaceID == spaceID }.sorted()
+    model.layoutIDs(for: spaceID)
+  }
+
+  func layoutPlan(for layoutID: TilingLayoutID) -> [CGWindowID: CGRect]? {
+    model.layoutPlan(for: layoutID)
+  }
+
+  /// Changes the model, then runs the effects the change asked for.
+  @discardableResult
+  func update<Result>(_ body: (inout TilingModel, inout [TilingEffect]) -> Result) -> Result {
+    var effects = [TilingEffect]()
+    let result = body(&model, &effects)
+    run(effects)
+    updateMembershipPolling()
+    return result
+  }
+
+  /// Performs the model's effects against the platform, in order.
+  func run(_ effects: [TilingEffect]) {
+    for effect in effects {
+      switch effect {
+      case .applyFrames(let frames):
+        frameReconciler?.apply(frames)
+      case .applyDwindleFrames(let id, let attempt, let frames):
+        frameReconciler?.apply(frames) { [weak self] results in
+          self?.update {
+            $0.dwindleFramesDelivered(id, attempt: attempt, results: results, effects: &$1)
+          }
+        }
+      case .cancelAnimations(let windowIDs):
+        frameReconciler?.cancelAnimations(for: windowIDs)
+      case .cancelAllAnimations:
+        frameReconciler?.cancelAnimations()
+      case .reconcile:
+        reconcile()
+      case .scheduleReconcile:
+        scheduleReconcileAndReflow()
+      case .log(let message, let level):
+        log(message, level: level)
+      }
+    }
   }
 }
 
