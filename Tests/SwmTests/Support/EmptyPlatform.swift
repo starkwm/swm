@@ -1,4 +1,5 @@
 import CoreGraphics
+import StarkSkyLight
 import SwmCore
 
 @testable import SwmLib
@@ -6,6 +7,13 @@ import SwmCore
 /// A platform with no windows, for command tests that only change settings.
 @MainActor
 final class EmptyPlatform: WindowPlatform, SpacePlatform {
+  let mouseWarp = WindowMouseWarp(
+    isOnScreen: { _ in false },
+    displayFrames: { [] },
+    warpCursor: { _ in .success },
+    cursorWindowID: { nil }
+  )
+
   private let activeSpace: UInt64?
 
   init(activeSpaceID: UInt64?) {
@@ -42,4 +50,20 @@ final class EmptyPlatform: WindowPlatform, SpacePlatform {
   func displayIDs() -> [String] { [] }
 
   func topology(for windowIDs: [CGWindowID]) -> SpaceTopology? { nil }
+
+  func spaceIDs(containing windowID: CGWindowID) -> [UInt64] { [] }
+
+  func displayID(containingSpace spaceID: UInt64) -> String? { nil }
+
+  func activate(index: Int) async throws -> SpaceSnapshot {
+    throw IPCCommandError.internalError("EmptyPlatform cannot activate Spaces")
+  }
+
+  func move(
+    _ windowID: CGWindowID,
+    to target: WindowSpaceTarget,
+    isValidWindow: () -> Bool
+  ) async throws -> UInt64 {
+    throw IPCCommandError.internalError("EmptyPlatform cannot move windows between Spaces")
+  }
 }

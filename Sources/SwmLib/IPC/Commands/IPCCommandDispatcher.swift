@@ -95,7 +95,7 @@ struct IPCCommandDispatcher {
     windows: Windows,
     tiling: Tiling
   ) async throws {
-    let snapshot = try await SpaceActivation.shared.activate(index: index)
+    let snapshot = try await tiling.platform.spaces.activate(index: index)
     if let focusedID = snapshot.activeSpaceID,
       focusedID.rawValue != tiling.model.activeSpace.current,
       let focusedSpace = snapshot.displays.flatMap(\.spaces).first(where: { $0.id == focusedID })

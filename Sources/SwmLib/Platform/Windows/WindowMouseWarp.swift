@@ -2,8 +2,6 @@ import AppKit
 
 @MainActor
 struct WindowMouseWarp {
-  static let shared = WindowMouseWarp()
-
   let isOnScreen: (CGWindowID) -> Bool
 
   private let cursorWindowID: () -> CGWindowID?

@@ -1,10 +1,15 @@
 import AppKit
+import StarkSkyLight
 import SwmCore
 
 /// The platform backed by the Accessibility API, the window server and SkyLight.
 @MainActor
 final class LivePlatform: WindowPlatform, SpacePlatform {
+  let mouseWarp = WindowMouseWarp()
+
   private let windows: Windows
+  private let activation = SpaceActivation()
+  private let transfer = WindowSpaceTransfer()
 
   init(windows: Windows) {
     self.windows = windows
@@ -46,12 +51,13 @@ final class LivePlatform: WindowPlatform, SpacePlatform {
     destination: TilingLayoutID,
     settings: SpaceSettings
   ) -> WindowRulePlacementResult {
-    WindowRulePlacementApplier(windows: windows)
+    WindowRulePlacementApplier(windows: windows, spaces: self)
       .apply(placement, to: windowID, destination: destination, settings: settings)
   }
 
   func moveToSpace(_ windowID: CGWindowID, index: Int) async throws {
-    try await WindowRulePlacementApplier(windows: windows).move(windowID, toSpace: index)
+    try await WindowRulePlacementApplier(windows: windows, spaces: self)
+      .move(windowID, toSpace: index)
   }
 
   /// The tracked window under `point`, for telling which window a drag started on.
@@ -78,6 +84,26 @@ final class LivePlatform: WindowPlatform, SpacePlatform {
 
   func topology(for windowIDs: [CGWindowID]) -> SpaceTopology? {
     Spaces.snapshotTopology(for: windowIDs)
+  }
+
+  func spaceIDs(containing windowID: CGWindowID) -> [UInt64] {
+    WindowServerClient.shared.spaceIDs(containing: windowID)
+  }
+
+  func displayID(containingSpace spaceID: UInt64) -> String? {
+    WindowServerClient.shared.screenID(for: spaceID)
+  }
+
+  func activate(index: Int) async throws -> SpaceSnapshot {
+    try await activation.activate(index: index)
+  }
+
+  func move(
+    _ windowID: CGWindowID,
+    to target: WindowSpaceTarget,
+    isValidWindow: () -> Bool
+  ) async throws -> UInt64 {
+    try await transfer.move(windowID: windowID, to: target, isValidWindow: isValidWindow)
   }
 }
 

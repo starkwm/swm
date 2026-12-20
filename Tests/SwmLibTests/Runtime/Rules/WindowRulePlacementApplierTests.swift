@@ -57,6 +57,7 @@ struct WindowRulePlacementTests {
     var applied = [CGRect]()
     let applier = WindowRulePlacementApplier(
       windows: windows,
+      spaces: FakePlatform(),
       source: { _ in (source, source) },
       targetBounds: { displays[$0] },
       setFrame: { _, frame, _ in
