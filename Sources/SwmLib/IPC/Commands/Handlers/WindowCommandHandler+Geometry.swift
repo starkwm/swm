@@ -90,7 +90,7 @@ extension WindowCommandHandler {
       if !Task.isCancelled { tiling.reconcileAndReflowVisibleSpaces() }
     }
 
-    try await WindowSpaceTransfer.shared.move(window, to: target) {
+    try await platform.spaces.move(window, to: target) {
       window.id == windowID && windows.window(by: windowID) === window
     } fit: { _, targetFrame, destinationID in
       try applyFrame(
@@ -101,7 +101,7 @@ extension WindowCommandHandler {
         animated: false
       )
 
-      guard Set(WindowServerClient.shared.spaceIDs(containing: windowID)) == [destinationID] else {
+      guard Set(platform.spaces.spaceIDs(containing: windowID)) == [destinationID] else {
         throw IPCCommandError.internalError(
           "display placement changed window \(windowID)'s membership in Space \(destinationID)"
         )
@@ -122,7 +122,7 @@ extension WindowCommandHandler {
     guard
       let frame = window.frame(),
       let screen = NSScreen.screen(containingLargestIntersectionWith: frame),
-      let spaceID = WindowServerClient.shared.spaceIDs(containing: window.id).first
+      let spaceID = platform.spaces.spaceIDs(containing: window.id).first
     else {
       throw IPCCommandError.internalError("could not grid window: \(window.id)")
     }

@@ -2,8 +2,6 @@ import StarkSkyLight
 
 @MainActor
 final class SpaceActivation {
-  static let shared = SpaceActivation()
-
   private let snapshotProvider: () throws -> SpaceSnapshot
   private let submitActivation: (UInt64, String, [UInt64]) throws -> Void
   private let wait: () async throws -> Void

@@ -1,4 +1,5 @@
 import CoreGraphics
+import StarkSkyLight
 import SwmCore
 
 @testable import SwmLib
@@ -18,6 +19,12 @@ final class FakePlatform: WindowPlatform, SpacePlatform {
   var ruleDisplayIDs: () -> [String]
   var ruleSpaceIDs: () -> [UInt64]
   var ruleSpaceMove: (CGWindowID, Int) async throws -> Void
+  var mouseWarp = WindowMouseWarp(
+    isOnScreen: { _ in false },
+    displayFrames: { [] },
+    warpCursor: { _ in .success },
+    cursorWindowID: { nil }
+  )
 
   init(
     snapshot: @escaping () -> TilingReconciliationSnapshot = {
@@ -86,4 +93,24 @@ final class FakePlatform: WindowPlatform, SpacePlatform {
   func displayIDs() -> [String] { ruleDisplayIDs() }
 
   func topology(for windowIDs: [CGWindowID]) -> SpaceTopology? { snapshot().topology }
+
+  func spaceIDs(containing windowID: CGWindowID) -> [UInt64] {
+    Array(spaceMembership()[windowID] ?? [])
+  }
+
+  func displayID(containingSpace spaceID: UInt64) -> String? {
+    snapshot().topology?.spacesByID[spaceID]?.displayID
+  }
+
+  func activate(index: Int) async throws -> SpaceSnapshot {
+    throw IPCCommandError.internalError("FakePlatform cannot activate Spaces")
+  }
+
+  func move(
+    _ windowID: CGWindowID,
+    to target: WindowSpaceTarget,
+    isValidWindow: () -> Bool
+  ) async throws -> UInt64 {
+    throw IPCCommandError.internalError("FakePlatform cannot move windows between Spaces")
+  }
 }

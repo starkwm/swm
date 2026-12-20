@@ -81,7 +81,7 @@ struct WindowCommandHandler {
   }
 
   private func warp(id: String, target: WindowTarget) throws -> IPCResponse {
-    let mouseWarp = WindowMouseWarp.shared
+    let mouseWarp = platform.windows.mouseWarp
     let window: Window
     switch target {
     case .selected(let selection):

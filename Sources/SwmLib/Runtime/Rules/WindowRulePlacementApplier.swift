@@ -4,6 +4,7 @@ import SwmCore
 @MainActor
 struct WindowRulePlacementApplier {
   let windows: Windows
+  let spaces: any SpacePlatform
 
   var source: (Window) -> (frame: CGRect, bounds: CGRect)? = { window in
     guard let frame = window.frame(),
@@ -47,7 +48,7 @@ struct WindowRulePlacementApplier {
     guard let window = windows.window(by: windowID) else {
       throw IPCCommandError.invalidRequest("window not found: \(windowID)")
     }
-    try await WindowSpaceTransfer.shared.move(window, to: .index(index)) {
+    try await spaces.move(window, to: .index(index)) {
       windows.window(by: windowID) === window
     } fit: { frame, targetFrame, destinationID in
       let result = setFrame(window, targetFrame, frame)
