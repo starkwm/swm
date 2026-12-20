@@ -12,6 +12,9 @@ package enum TilingEffect: Equatable {
 
   case cancelAllAnimations
 
+  /// Stops animating windows that closed or left their layouts.
+  case retainAnimatedWindows(Set<CGWindowID>)
+
   /// Settles a window's pending frame writes before something moves it directly.
   case prepareForSynchronousMutation(CGWindowID)
 

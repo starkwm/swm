@@ -273,6 +273,12 @@ extension TilingModel {
     if !attempt.verified { effects.append(Self.unsatisfiedDwindleLog(id)) }
   }
 
+  /// Stops every animation and forgets the dwindle attempts, so the next plans apply again.
+  package mutating func cancelAllAnimations(effects: inout [TilingEffect]) {
+    effects.append(.cancelAllAnimations)
+    dwindleAttempts.removeAll()
+  }
+
   /// Forgets the dwindle attempts of `ids` so their next plan is applied again.
   package mutating func retryDwindle(
     _ ids: some Sequence<TilingLayoutID>,
