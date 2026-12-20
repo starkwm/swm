@@ -25,6 +25,9 @@ package struct WindowRecord: Equatable {
   /// The rule placement already applied, so a rule moves the window only once.
   package var appliedPlacement: WindowRulePlacement?
 
+  /// Whether a rule placement moved the window since reconcile last read its layout.
+  package var ruleMoved = false
+
   /// What the rules ask of the window.
   package var ruleActions: WindowRuleActions?
 

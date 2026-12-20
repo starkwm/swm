@@ -261,6 +261,13 @@ public final class Tiling {
         frameReconciler?.cancelAnimations(for: windowIDs)
       case .cancelAllAnimations:
         frameReconciler?.cancelAnimations()
+      case .prepareForSynchronousMutation(let windowID):
+        frameReconciler?.prepareForSynchronousMutation(for: windowID)
+      case .placeWindow(let placement, let windowID, let destination, let settings):
+        let result = rulePlacement(placement, windowID, destination, settings)
+        model.finishRulePlacement(placement, for: windowID, result: result)
+      case .moveToSpace(let windowID, let index):
+        startRuleSpaceMove(windowID, to: index)
       case .reconcile:
         reconcile()
       case .scheduleReconcile:
