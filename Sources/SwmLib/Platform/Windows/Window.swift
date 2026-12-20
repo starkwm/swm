@@ -242,9 +242,10 @@ final class Window: @MainActor CustomStringConvertible {
     guard let observer = application.observer else { return false }
     guard let element else { return false }
 
+    self.observationContext?.invalidate()
     let observationContext = WindowObservationContext(window: self, events: application.events)
     self.observationContext = observationContext
-    let context = Unmanaged.passUnretained(observationContext).toOpaque()
+    let context = observationContext.pointer
 
     let addNotification: (String) -> AXError = { notification in
       AccessibilityClient.shared.addNotification(
@@ -285,6 +286,7 @@ final class Window: @MainActor CustomStringConvertible {
       )
     }
 
+    observationContext?.invalidate()
     observationContext = nil
   }
 
@@ -314,14 +316,39 @@ final class Window: @MainActor CustomStringConvertible {
   }
 }
 
+/// What a window's Accessibility notifications are reported to.
+///
+/// The AX callback receives a token rather than a pointer to this object. Removing a notification
+/// can fail, so a callback may arrive after its window stopped observing; the token then finds
+/// nothing instead of a freed object.
 @MainActor
 final class WindowObservationContext {
+  private static var nextToken: UInt = 1
+  private static var contextsByToken = [UInt: WindowObservationContext]()
+
+  /// The context registered under a callback's token, or `nil` once it was invalidated.
+  static func registered(token: UInt) -> WindowObservationContext? {
+    contextsByToken[token]
+  }
+
+  /// The callback context to register notifications with.
+  let pointer: UnsafeMutableRawPointer
+
+  private let token: UInt
   private weak var observedWindow: Window?
   private let events: any EventSink
 
   init(window: Window, events: any EventSink) {
+    token = Self.nextToken
+    Self.nextToken += 1
+    pointer = UnsafeMutableRawPointer(bitPattern: token)!
     observedWindow = window
     self.events = events
+    Self.contextsByToken[token] = self
+  }
+
+  func invalidate() {
+    Self.contextsByToken[token] = nil
   }
 
   func post(_ event: RuntimeEvent) {
