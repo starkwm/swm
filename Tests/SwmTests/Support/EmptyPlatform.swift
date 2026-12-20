@@ -41,6 +41,10 @@ final class EmptyPlatform: WindowPlatform, SpacePlatform {
     settings: SpaceSettings
   ) -> WindowRulePlacementResult { .deferred }
 
+  func onScreenWindowIDs() -> [CGWindowID] { [] }
+
+  func focusFrontmostWindow(at point: CGPoint) -> Bool { false }
+
   func moveToSpace(_ windowID: CGWindowID, index: Int) async throws {}
 
   func activeSpaceID() -> UInt64? { activeSpace }
@@ -48,6 +52,8 @@ final class EmptyPlatform: WindowPlatform, SpacePlatform {
   func allSpaceIDs() -> [UInt64] { [] }
 
   func displayIDs() -> [String] { [] }
+
+  func spaceSnapshot() -> SpaceSnapshot? { nil }
 
   func topology(for windowIDs: [CGWindowID]) -> SpaceTopology? { nil }
 

@@ -32,6 +32,12 @@ protocol WindowPlatform: AnyObject {
 
   /// Moves the mouse cursor to windows.
   var mouseWarp: WindowMouseWarp { get }
+
+  /// On-screen window IDs, front to back.
+  func onScreenWindowIDs() -> [CGWindowID]
+
+  /// Focuses the frontmost window under `point`, returning whether it succeeded.
+  func focusFrontmostWindow(at point: CGPoint) -> Bool
 }
 
 /// Space reads that the tiling shell and IPC need from macOS.
@@ -44,6 +50,9 @@ protocol SpacePlatform: AnyObject {
 
   /// Every display ID, in arrangement order.
   func displayIDs() -> [String]
+
+  /// The window server's Spaces and displays, or `nil` when they cannot be read.
+  func spaceSnapshot() -> SpaceSnapshot?
 
   /// The Spaces and displays, with the Space membership of `windowIDs`.
   func topology(for windowIDs: [CGWindowID]) -> SpaceTopology?

@@ -71,7 +71,11 @@ struct IPCCommandDispatcher {
       ).dispatch(id: request.id, command: command)
 
     case .displayFocus(let target):
-      return DisplayCommandHandler(windows: windows, displays: displays).dispatch(
+      return DisplayCommandHandler(
+        windows: windows,
+        displays: displays,
+        platform: tiling.platform
+      ).dispatch(
         id: request.id,
         target: target
       )

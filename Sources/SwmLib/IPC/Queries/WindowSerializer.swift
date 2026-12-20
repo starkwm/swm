@@ -117,20 +117,13 @@ extension WindowSerializer {
     let frame = window.frame()
 
     id = window.id
-    pid =
-      window.application?.processID
-      ?? element.flatMap { AccessibilityClient.shared.processID(for: $0) }
+    pid = window.application?.processID ?? window.elementProcessID
     app =
       window.application?.name
       ?? (info?[kCGWindowOwnerName as String] as? String)
     title = window.accessibilityTitle ?? (info?[kCGWindowName as String] as? String)
     self.frame = frame.map(FrameSerializer.init)
-    role = element.flatMap {
-      AccessibilityClient.shared.stringAttribute(
-        for: $0,
-        attribute: kAXRoleAttribute as String
-      )
-    }
+    role = window.role
     subrole = window.subrole
     let displayScreen = frame.flatMap { rect in
       screens.largestIntersection(with: rect, frame: \.axFrame)

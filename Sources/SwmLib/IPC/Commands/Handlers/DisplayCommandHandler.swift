@@ -8,7 +8,7 @@ struct DisplayCommandHandler {
   let mouseLocation: CGPoint?
   let frontmostWindow: (String) -> Window?
   var warpCursor: (CGPoint) -> Void = { CGWarpMouseCursorPosition($0) }
-  var focusAtPoint: (CGPoint) -> Bool = { WindowServerClient.shared.focusFrontmostWindow(at: $0) }
+  let focusAtPoint: (CGPoint) -> Bool
 
   func dispatch(id: String, target: DisplayTarget) -> IPCResponse {
     IPCCommandError.catching(id: id) {
@@ -43,17 +43,20 @@ struct DisplayCommandHandler {
 }
 
 extension DisplayCommandHandler {
-  init(windows: Windows, displays: Displays) {
+  init(windows: Windows, displays: Displays, platform: Platform) {
     self.init(
       screens: NSScreen.arrangedScreens.map { DisplayCandidate(id: $0.uuid, frame: $0.axFrame) },
-      sourceID: Self.currentDisplayID(windows: windows),
+      sourceID: Self.currentDisplayID(windows: windows, spaces: platform.spaces),
       recentID: displays.lastActiveDisplayID,
       mouseLocation: CGEvent(source: nil)?.location,
-      frontmostWindow: { Self.frontmostWindow(on: $0, windows: windows) }
+      frontmostWindow: {
+        Self.frontmostWindow(on: $0, windows: windows, platform: platform.windows)
+      },
+      focusAtPoint: { platform.windows.focusFrontmostWindow(at: $0) }
     )
   }
 
-  private static func currentDisplayID(windows: Windows) -> String? {
+  private static func currentDisplayID(windows: Windows, spaces: any SpacePlatform) -> String? {
     if let window = windows.currentFocusedWindowID.flatMap(windows.window(by:)),
       let frame = window.frame(),
       let screen = NSScreen.screen(containingLargestIntersectionWith: frame)
@@ -61,11 +64,15 @@ extension DisplayCommandHandler {
       return screen.uuid
     }
 
-    return Spaces.active().flatMap(Spaces.display(for:))
+    return spaces.activeSpaceID().flatMap(spaces.displayID(containingSpace:))
   }
 
-  private static func frontmostWindow(on displayID: String, windows: Windows) -> Window? {
-    WindowServerClient.shared.onScreenWindowIDs()
+  private static func frontmostWindow(
+    on displayID: String,
+    windows: Windows,
+    platform: any WindowPlatform
+  ) -> Window? {
+    platform.onScreenWindowIDs()
       .lazy
       .compactMap(windows.window(by:))
       .first { window in

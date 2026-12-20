@@ -82,6 +82,10 @@ final class FakePlatform: WindowPlatform, SpacePlatform {
     rulePlacement(placement, windowID, destination, settings)
   }
 
+  func onScreenWindowIDs() -> [CGWindowID] { [] }
+
+  func focusFrontmostWindow(at point: CGPoint) -> Bool { false }
+
   func moveToSpace(_ windowID: CGWindowID, index: Int) async throws {
     try await ruleSpaceMove(windowID, index)
   }
@@ -91,6 +95,8 @@ final class FakePlatform: WindowPlatform, SpacePlatform {
   func allSpaceIDs() -> [UInt64] { ruleSpaceIDs() }
 
   func displayIDs() -> [String] { ruleDisplayIDs() }
+
+  func spaceSnapshot() -> SpaceSnapshot? { nil }
 
   func topology(for windowIDs: [CGWindowID]) -> SpaceTopology? { snapshot().topology }
 

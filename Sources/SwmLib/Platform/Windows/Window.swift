@@ -65,6 +65,17 @@ final class Window: @MainActor CustomStringConvertible {
     )
   }
 
+  /// The process that owns the window's Accessibility element.
+  var elementProcessID: pid_t? {
+    element.flatMap { AccessibilityClient.shared.processID(for: $0) }
+  }
+
+  var role: String? {
+    element.flatMap {
+      AccessibilityClient.shared.stringAttribute(for: $0, attribute: kAXRoleAttribute as String)
+    }
+  }
+
   var ruleIdentity: WindowRuleIdentity {
     WindowRuleIdentity(
       app: application?.name, title: accessibilityTitle, bundleID: application?.bundleID)
