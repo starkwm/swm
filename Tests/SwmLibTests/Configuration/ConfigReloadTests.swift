@@ -172,7 +172,7 @@ struct ConfigReloadTests {
 @MainActor
 private final class ReloadFixture {
   let tiling: Tiling
-  let windows = Windows(workspace: Workspace(), focusedWindowID: nil)
+  let windows = Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil)
   var stoppedWatching: Bool { process.stopped }
 
   private let process = WatchedProcess()
@@ -195,7 +195,7 @@ private final class ReloadFixture {
     )
     dispatcher = IPCCommandDispatcher(
       windows: windows,
-      displays: Displays(),
+      displays: Displays(events: IgnoredEvents()),
       tiling: tiling,
       reload: reload
     )

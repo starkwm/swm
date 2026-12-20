@@ -269,7 +269,7 @@ struct TilingTests {
     #expect(tiling.layoutPlan(for: layoutID(10)) == nil)
     try tiling.addRule(WindowRule.parse(arguments: ["grid=2:1:1:0:1:1"]))
     let handler = ConfigCommandHandler(
-      windows: Windows(workspace: Workspace(), focusedWindowID: nil),
+      windows: Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil),
       tiling: tiling
     )
     let response = handler.dispatch(
@@ -699,7 +699,7 @@ struct TilingTests {
     )
     candidates[1].title = "Document"
     WindowLifecycleHandler(
-      windows: Windows(workspace: Workspace(), focusedWindowID: nil),
+      windows: Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil),
       tiling: tiling
     )
     .handle(.titleChanged(2))

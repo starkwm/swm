@@ -8,7 +8,7 @@ struct ApplicationLifecycleHandler {
 
   let tiling: Tiling
 
-  var postEvent: (RuntimeEvent) -> Void = { Events.shared.post($0) }
+  let postEvent: (RuntimeEvent) -> Void
 
   func handle(_ event: ApplicationEvent) {
     switch event {

@@ -22,7 +22,14 @@ public final class Displays {
 
   private(set) var activeDisplay: TrackedState<String>
 
-  public init() {
+  private let events: any EventSink
+
+  public convenience init(events: Events) {
+    self.init(events: events as any EventSink)
+  }
+
+  init(events: any EventSink) {
+    self.events = events
     activeDisplay = TrackedState(current: Spaces.active().flatMap(Spaces.display(for:)))
   }
 
@@ -47,19 +54,19 @@ public final class Displays {
     flags: CGDisplayChangeSummaryFlags
   ) {
     if flags.contains(.addFlag) {
-      Events.shared.post(.display(.added(displayID)))
+      events.post(.display(.added(displayID)))
     }
 
     if flags.contains(.removeFlag) {
-      Events.shared.post(.display(.removed(displayID)))
+      events.post(.display(.removed(displayID)))
     }
 
     if flags.contains(.movedFlag) {
-      Events.shared.post(.display(.moved(displayID)))
+      events.post(.display(.moved(displayID)))
     }
 
     if flags.contains(.desktopShapeChangedFlag) {
-      Events.shared.post(.display(.resized(displayID)))
+      events.post(.display(.resized(displayID)))
     }
   }
 }

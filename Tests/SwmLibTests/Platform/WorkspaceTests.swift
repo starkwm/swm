@@ -14,9 +14,10 @@ struct WorkspaceTests {
     async throws
   {
     var launched = [pid_t]()
-    let workspace = Workspace { event in
-      if case .application(.launched(let process)) = event { launched.append(process.pid) }
-    }
+    let workspace = Workspace(
+      events: ClosureEvents { event in
+        if case .application(.launched(let process)) = event { launched.append(process.pid) }
+      })
     let application = ObservationRecordingApplication()
     let process = makeProcess(application: application)
     workspace.observeFinishedLaunching(process)
@@ -49,9 +50,10 @@ struct WorkspaceTests {
   @Test("observeValue: delivers background callbacks on the main actor")
   func observeValueDeliversBackgroundCallbacksOnTheMainActor() async throws {
     var launched = [pid_t]()
-    let workspace = Workspace { event in
-      if case .application(.launched(let process)) = event { launched.append(process.pid) }
-    }
+    let workspace = Workspace(
+      events: ClosureEvents { event in
+        if case .application(.launched(let process)) = event { launched.append(process.pid) }
+      })
     let application = ObservationRecordingApplication()
     let process = makeProcess(application: application)
     workspace.observeActivationPolicy(process)
@@ -75,9 +77,10 @@ struct WorkspaceTests {
   @Test("observe: delivers display changes to the injected event handler")
   func observeDeliversDisplayChangesToTheInjectedEventHandler() {
     var displayChanges = 0
-    let workspace = Workspace { event in
-      if case .display(.changed) = event { displayChanges += 1 }
-    }
+    let workspace = Workspace(
+      events: ClosureEvents { event in
+        if case .display(.changed) = event { displayChanges += 1 }
+      })
 
     workspace.observe()
     NSWorkspace.shared.notificationCenter.post(
@@ -91,7 +94,7 @@ struct WorkspaceTests {
 
   @Test("observeFinishedLaunching/observeActivationPolicy: registers each observer once")
   func observeFinishedLaunchingObserveActivationPolicyRegistersEachObserverOnce() {
-    let workspace = Workspace()
+    let workspace = Workspace(events: IgnoredEvents())
     let application = ObservationRecordingApplication()
     let process = makeProcess(application: application)
 
@@ -112,7 +115,7 @@ struct WorkspaceTests {
 
   @Test("observeFinishedLaunching/observeActivationPolicy: restarts after cleanup")
   func observeFinishedLaunchingObserveActivationPolicyRestartsAfterCleanup() {
-    let workspace = Workspace()
+    let workspace = Workspace(events: IgnoredEvents())
     let application = ObservationRecordingApplication()
     let process = makeProcess(application: application)
 
@@ -133,7 +136,7 @@ struct WorkspaceTests {
 
   @Test("unobserveFinishedLaunching/unobserveActivationPolicy: cleans up after application loss")
   func unobserveFinishedLaunchingUnobserveActivationPolicyCleansUpAfterApplicationLoss() {
-    let workspace = Workspace()
+    let workspace = Workspace(events: IgnoredEvents())
     let application = ObservationRecordingApplication()
     let process = makeProcess(application: application)
 

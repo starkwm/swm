@@ -242,7 +242,7 @@ final class Window: @MainActor CustomStringConvertible {
     guard let observer = application.observer else { return false }
     guard let element else { return false }
 
-    let observationContext = WindowObservationContext(window: self)
+    let observationContext = WindowObservationContext(window: self, events: application.events)
     self.observationContext = observationContext
     let context = Unmanaged.passUnretained(observationContext).toOpaque()
 
@@ -317,13 +317,15 @@ final class Window: @MainActor CustomStringConvertible {
 @MainActor
 final class WindowObservationContext {
   private weak var observedWindow: Window?
+  private let events: any EventSink
 
-  init(window: Window) {
+  init(window: Window, events: any EventSink) {
     observedWindow = window
+    self.events = events
   }
 
   func post(_ event: RuntimeEvent) {
-    Events.shared.post(event)
+    events.post(event)
   }
 
   func window() -> Window? {

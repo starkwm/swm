@@ -28,18 +28,19 @@ func runSwm(with arguments: StartCommand) {
 
   let application = NSApplication.shared
 
-  let workspace = Workspace()
-  let processes = Processes()
+  let events = Events()
+  let workspace = Workspace(events: events)
+  let processes = Processes(events: events)
   let windows = Windows(workspace: workspace)
   do {
     try Spaces.requireSpaceQueries()
   } catch {
     fail("unable to initialize Space queries - \(error)")
   }
-  let displays = Displays()
+  let displays = Displays(events: events)
   let tiling = Tiling(platform: .live(windows: windows))
 
-  Events.shared.configure(
+  events.configure(
     workspace: workspace,
     processes: processes,
     windows: windows,

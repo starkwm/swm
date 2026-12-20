@@ -9,8 +9,8 @@ struct IPCCommandDispatcherTests {
   func dispatchActivatesASpaceWithoutRequiringATrackedActiveSpace() async {
     var selectedIndex: Int?
     let dispatcher = IPCCommandDispatcher(
-      windows: Windows(workspace: Workspace(), focusedWindowID: nil),
-      displays: Displays(),
+      windows: Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil),
+      displays: Displays(events: IgnoredEvents()),
       tiling: makeTestTiling(),
       activateSpace: { selectedIndex = $0 }
     )
@@ -28,8 +28,8 @@ struct IPCCommandDispatcherTests {
   func dispatchActivationFailuresRemainFailures() async {
     let activeSpaceID: UInt64? = 42
     let dispatcher = IPCCommandDispatcher(
-      windows: Windows(workspace: Workspace(), focusedWindowID: nil),
-      displays: Displays(),
+      windows: Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil),
+      displays: Displays(events: IgnoredEvents()),
       tiling: makeTestTiling(activeSpaceID: activeSpaceID),
       activateSpace: { _ in throw SpaceBridgeError.unavailable(.activation) }
     )
@@ -46,8 +46,8 @@ struct IPCCommandDispatcherTests {
   func dispatchActivationRejectsNonPositiveIndexes(index: Int) async {
     let activeSpaceID: UInt64? = 42
     let dispatcher = IPCCommandDispatcher(
-      windows: Windows(workspace: Workspace(), focusedWindowID: nil),
-      displays: Displays(),
+      windows: Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil),
+      displays: Displays(events: IgnoredEvents()),
       tiling: makeTestTiling(activeSpaceID: activeSpaceID),
       activateSpace: { _ in Issue.record("unexpected activation") }
     )

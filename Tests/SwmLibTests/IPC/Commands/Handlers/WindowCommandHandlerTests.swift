@@ -105,7 +105,7 @@ struct WindowCommandHandlerTests {
       windows: [window(id: 1), window(id: 2)], memberships: [1: [10], 2: [10]])
     tiling.initialize()
     tiling.setLayout(.master, for: 10)
-    let windows = Windows(workspace: Workspace(), focusedWindowID: nil)
+    let windows = Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil)
     windows.windowsByID[2] = Window(id: 2)
     let handler = WindowCommandHandler(windows: windows, tiling: tiling)
 
@@ -127,7 +127,7 @@ struct WindowCommandHandlerTests {
     reconciler: WindowFrameReconciler? = nil
   ) -> WindowCommandHandler {
     return WindowCommandHandler(
-      windows: Windows(workspace: Workspace(), focusedWindowID: nil),
+      windows: Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil),
       tiling: Tiling(
         platform: FakePlatform(
           snapshot: { TilingReconciliationSnapshot(windows: [], topology: nil) }

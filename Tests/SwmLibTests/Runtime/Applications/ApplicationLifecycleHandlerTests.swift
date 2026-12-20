@@ -21,8 +21,8 @@ struct ApplicationLifecycleHandlerTests {
     )
     var posted = [String]()
     let handler = ApplicationLifecycleHandler(
-      workspace: Workspace(),
-      processes: Processes(tracking: [process]),
+      workspace: Workspace(events: IgnoredEvents()),
+      processes: Processes(tracking: [process], events: IgnoredEvents()),
       windows: windows,
       tiling: tiling,
       postEvent: { posted.append(describe($0)) }
@@ -46,8 +46,8 @@ struct ApplicationLifecycleHandlerTests {
     var tiledWindows = [window(id: 1)]
     let tiling = makeTiling(windows: { tiledWindows }, memberships: { [1: [10]] })
     let handler = ApplicationLifecycleHandler(
-      workspace: Workspace(),
-      processes: Processes(tracking: [process]),
+      workspace: Workspace(events: IgnoredEvents()),
+      processes: Processes(tracking: [process], events: IgnoredEvents()),
       windows: windows,
       tiling: tiling,
       postEvent: { Issue.record("unexpected event \(describe($0))") }
@@ -74,7 +74,7 @@ struct ApplicationLifecycleHandlerTests {
       name: "-"
     )
     let windows = Windows(
-      workspace: Workspace(),
+      workspace: Workspace(events: IgnoredEvents()),
       focusedWindowID: nil,
       discoveryRetryPolicy: DiscoveryRetryPolicy(
         initialDelay: .milliseconds(1),
@@ -83,8 +83,8 @@ struct ApplicationLifecycleHandlerTests {
       )
     )
     let handler = ApplicationLifecycleHandler(
-      workspace: Workspace(),
-      processes: Processes(tracking: [process]),
+      workspace: Workspace(events: IgnoredEvents()),
+      processes: Processes(tracking: [process], events: IgnoredEvents()),
       windows: windows,
       tiling: makeTiling(),
       postEvent: { Issue.record("unexpected event \(describe($0))") }
@@ -104,7 +104,7 @@ struct ApplicationLifecycleHandlerTests {
       name: "-"
     )
     let windows = Windows(
-      workspace: Workspace(),
+      workspace: Workspace(events: IgnoredEvents()),
       focusedWindowID: nil,
       discoveryRetryPolicy: DiscoveryRetryPolicy(
         initialDelay: .milliseconds(1),
@@ -114,8 +114,8 @@ struct ApplicationLifecycleHandlerTests {
     )
     var relaunches = 0
     let handler = ApplicationLifecycleHandler(
-      workspace: Workspace(),
-      processes: Processes(tracking: [process]),
+      workspace: Workspace(events: IgnoredEvents()),
+      processes: Processes(tracking: [process], events: IgnoredEvents()),
       windows: windows,
       tiling: makeTiling(),
       postEvent: { event in
@@ -156,10 +156,11 @@ private func readyProcess() -> SwmLib.Process {
 @MainActor
 private func managingWindows() -> Windows {
   Windows(
-    workspace: Workspace(),
+    workspace: Workspace(events: IgnoredEvents()),
     focusedWindowID: nil,
     makeApplication: {
-      Application(for: $0, lookupConnection: { 42 }, enumerateWindows: { _ in [1] })
+      Application(
+        for: $0, events: IgnoredEvents(), lookupConnection: { 42 }, enumerateWindows: { _ in [1] })
     },
     observeApplication: { _ in .success(()) },
     accessibleWindows: { [Window(id: 1, application: $0)] }

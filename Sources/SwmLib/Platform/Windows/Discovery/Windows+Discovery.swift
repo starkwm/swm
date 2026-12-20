@@ -11,7 +11,7 @@ extension Windows {
             retryDiscovery(
               for: process,
               resolveProcess: { processes.find(by: process.psn) },
-              retry: { Events.shared.post(.application(.launched(process))) }
+              retry: { [workspace] in workspace.events.post(.application(.launched(process))) }
             )
           }
           continue

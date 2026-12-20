@@ -39,8 +39,8 @@ struct DaemonTests {
     defer { endpoint.remove() }
     let tiling = makeTestTiling()
     let dispatcher = IPCCommandDispatcher(
-      windows: Windows(workspace: Workspace()),
-      displays: Displays(),
+      windows: Windows(workspace: Workspace(events: IgnoredEvents())),
+      displays: Displays(events: IgnoredEvents()),
       tiling: tiling
     )
     let daemon = Daemon(path: endpoint.path, dispatch: dispatcher.dispatch)
@@ -63,8 +63,8 @@ struct DaemonTests {
     defer { endpoint.remove() }
     let tiling = makeTestTiling()
     let dispatcher = IPCCommandDispatcher(
-      windows: Windows(workspace: Workspace(), focusedWindowID: nil),
-      displays: Displays(),
+      windows: Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil),
+      displays: Displays(events: IgnoredEvents()),
       tiling: tiling
     )
     let daemon = Daemon(path: endpoint.path, dispatch: dispatcher.dispatch)

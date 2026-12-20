@@ -33,7 +33,7 @@ struct QuerySnapshotTests {
       for focus in [CGWindowID(2), nil] {
         var focusReads = 0
         let snapshot = QuerySnapshot(
-          windows: Windows(workspace: Workspace(), focusedWindowID: nil),
+          windows: Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil),
           focusedWindowID: {
             focusReads += 1
             return focus
@@ -78,7 +78,8 @@ struct QuerySnapshotTests {
 
   @Test("spaceSnapshot: derives Spaces and current Spaces, using Main for every screen")
   func spaceSnapshotDerivesSpacesAndCurrentSpacesUsingMainForEveryScreen() {
-    let snapshot = QuerySnapshot(windows: Windows(workspace: Workspace(), focusedWindowID: nil))
+    let snapshot = QuerySnapshot(
+      windows: Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil))
     snapshot.arrangedScreens = [QueryTestScreen()]
     snapshot.spaceSnapshot = SpaceSnapshot(
       displays: [
@@ -103,7 +104,8 @@ struct QuerySnapshotTests {
 
   @Test("spaceSnapshot: tolerates display identifiers that WindowServer repeats")
   func spaceSnapshotToleratesDisplayIdentifiersThatWindowServerRepeats() {
-    let snapshot = QuerySnapshot(windows: Windows(workspace: Workspace(), focusedWindowID: nil))
+    let snapshot = QuerySnapshot(
+      windows: Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil))
     snapshot.arrangedScreens = []
     let display = { (id: String, spaceID: UInt64, current: UInt64?) in
       DisplaySpaces(
