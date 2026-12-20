@@ -603,7 +603,7 @@ struct TilingModelReconciliationTests {
       )
     }
     s.update { $0.windowFrameDidChange(1, effects: &$1) }
-    #expect(s.effects == [.scheduleReconcile])
+    #expect(s.effects == [.schedule(.reconcile, after: .zero)])
     #expect(s.model.dwindleAttempts.isEmpty)
   }
 

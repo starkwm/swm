@@ -237,7 +237,10 @@ struct TilingModelLayoutsTests {
 
     #expect(ignored.isEmpty)
     #expect(
-      learned == [.log("window minimum size id: 1 700.0x0.0", level: .debug), .scheduleReconcile])
+      learned == [
+        .log("window minimum size id: 1 700.0x0.0", level: .debug),
+        .schedule(.reconcile, after: .zero),
+      ])
     #expect(model.minimumSizes == [1: CGSize(width: 700, height: 0)])
   }
 
@@ -260,7 +263,7 @@ struct TilingModelLayoutsTests {
     }
 
     #expect(refused == [.log("window minimum size id: 2 600.0x0.0", level: .debug)])
-    #expect(delivered == [.scheduleReconcile])
+    #expect(delivered == [.schedule(.reconcile, after: .zero)])
     #expect(model.dwindleAttempts[layoutID(10)]?.isPending == false)
   }
 

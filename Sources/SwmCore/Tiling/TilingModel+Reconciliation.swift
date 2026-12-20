@@ -231,7 +231,7 @@ extension TilingModel {
     if let id = layoutID(of: windowID), dwindleAttempts[id]?.verified == true {
       dwindleAttempts.removeValue(forKey: id)
     }
-    effects.append(.scheduleReconcile)
+    scheduleReconcile(effects: &effects)
   }
 
   /// The windows whose Space membership differs from the last reconcile, or `nil` when no

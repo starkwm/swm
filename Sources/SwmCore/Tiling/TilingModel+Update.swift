@@ -36,17 +36,79 @@ extension TilingModel {
       windowFrameDidChange(windowID, effects: &effects)
     case .windowTitleChanged(let windowID, let identity):
       if titleChangeAltersRules(for: identity, windowID: windowID) {
-        effects.append(.scheduleReconcile)
+        scheduleReconcile(effects: &effects)
       }
     case .spaceMoveFinished(let windowID):
       movingWindowIDs.remove(windowID)
       requestReconcile(then: .reflowVisibleSpaces, effects: &effects)
+    case .timerFired(let timer):
+      timerFired(timer, effects: &effects)
+    case .membershipRead(let membership):
+      membershipRead(membership, effects: &effects)
+    case .factsRead(let stillUnavailable, let checked):
+      let recovered = checked.subtracting(stillUnavailable)
+      if !recovered.isEmpty {
+        for windowID in recovered.sorted() {
+          effects.append(
+            .log("window accessibility facts available id: \(windowID)", level: .debug))
+        }
+        requestReconcile(then: .reflowVisibleSpaces, effects: &effects)
+      }
     case .activeSpaceChanged(let spaceID):
       activeSpace.update(to: spaceID)
     case .activeSpaceUnavailable:
       activeSpace.invalidate()
     }
+    syncMembershipPolling(effects: &effects)
     return TilingUpdate(effects: effects, result: result)
+  }
+
+  /// Reconciles and reflows on the next run-loop turn, coalescing repeated requests.
+  package mutating func scheduleReconcile(effects: inout [TilingEffect]) {
+    guard scheduledTimers.insert(.reconcile).inserted else { return }
+    effects.append(.schedule(.reconcile, after: .zero))
+  }
+
+  private mutating func cancel(_ timer: TilingTimer, effects: inout [TilingEffect]) {
+    guard scheduledTimers.remove(timer) != nil else { return }
+    effects.append(.cancel(timer))
+  }
+
+  private mutating func timerFired(_ timer: TilingTimer, effects: inout [TilingEffect]) {
+    guard scheduledTimers.remove(timer) != nil else { return }
+    switch timer {
+    case .reconcile:
+      requestReconcile(then: .reflowVisibleSpaces, effects: &effects)
+    case .membershipPoll:
+      effects.append(.readMembership)
+    }
+  }
+
+  /// Polls membership while a layout other than float is in use.
+  private mutating func syncMembershipPolling(effects: inout [TilingEffect]) {
+    if needsMembershipPolling {
+      guard scheduledTimers.insert(.membershipPoll).inserted else { return }
+      effects.append(.schedule(.membershipPoll, after: .milliseconds(250)))
+    } else {
+      cancel(.membershipPoll, effects: &effects)
+    }
+  }
+
+  /// Reconciles when a window changed Spaces, and otherwise retries windows whose
+  /// Accessibility facts were unavailable when that is due.
+  private mutating func membershipRead(
+    _ membership: [CGWindowID: Set<UInt64>],
+    effects: inout [TilingEffect]
+  ) {
+    guard let changedWindowIDs = membershipChanges(membership) else {
+      let dueWindowIDs = dueFactRetryWindowIDs()
+      if !dueWindowIDs.isEmpty { effects.append(.readFacts(dueWindowIDs)) }
+      return
+    }
+    for windowID in changedWindowIDs.sorted() {
+      effects.append(.logWindow("window space membership changed", windowID))
+    }
+    requestReconcile(then: .reflowVisibleSpaces, effects: &effects)
   }
 
   /// Asks for a snapshot to reconcile against, then `followUp` once the reconcile finishes. A
@@ -55,6 +117,7 @@ extension TilingModel {
     then followUp: ReconcileFollowUp?,
     effects: inout [TilingEffect]
   ) {
+    if followUp == .reflowVisibleSpaces { cancel(.reconcile, effects: &effects) }
     if pendingReconcile == nil {
       pendingReconcile = PendingReconcile()
       effects.append(snapshotRequest)
