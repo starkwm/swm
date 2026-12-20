@@ -34,10 +34,9 @@ struct ConfigCommandHandlerTests {
 
   @Test("dispatch: gap updates defaults and overrides")
   func dispatchGapUpdatesDefaultsAndOverrides() {
-    let spaces = Spaces(activeSpaceID: nil)
-    let tiling = makeTestTiling(spaces: spaces)
+    let tiling = makeTestTiling()
     tiling.send(.setGap(5, spaceID: 1))
-    let handler = handler(spaces: spaces, tiling: tiling)
+    let handler = handler(tiling: tiling)
 
     let response = handler.dispatch(id: "request-id", command: .gap(scope: .global, .absolute(12)))
 
@@ -48,9 +47,8 @@ struct ConfigCommandHandlerTests {
 
   @Test("dispatch: adjusts global gap, padding, and master ratio and applies them to every Space")
   func dispatchAdjustsGlobalGapPaddingAndMasterRatioAndAppliesThemToEverySpace() {
-    let spaces = Spaces(activeSpaceID: nil)
-    let tiling = makeTestTiling(spaces: spaces)
-    let handler = handler(spaces: spaces, tiling: tiling)
+    let tiling = makeTestTiling()
+    let handler = handler(tiling: tiling)
     #expect(handler.dispatch(id: "request-id", command: .gap(scope: .global, .absolute(6))).ok)
     #expect(
       handler.dispatch(
@@ -104,9 +102,8 @@ struct ConfigCommandHandlerTests {
 
   @Test("dispatch: applies master controls and split preservation to geometry")
   func dispatchAppliesMasterControlsAndSplitPreservationToGeometry() {
-    let spaces = Spaces(activeSpaceID: nil)
     var bounds = CGRect(x: 0, y: 0, width: 1000, height: 800)
-    let (tiling, handler) = layoutFixture(spaces: spaces, spaceID: 10, bounds: { bounds })
+    let (tiling, handler) = layoutFixture(spaceID: 10, bounds: { bounds })
     #expect(handler.dispatch(id: "request-id", command: .layout(scope: .global, .master)).ok)
     #expect(
       handler.dispatch(id: "request-id", command: .masterRatio(scope: .global, .absolute(0.65))).ok
@@ -148,7 +145,7 @@ struct ConfigCommandHandlerTests {
 
   @Test("dispatch: selects focus follows mouse mode")
   func dispatchSelectsFocusFollowsMouseMode() {
-    let handler = handler(spaces: Spaces(activeSpaceID: nil))
+    let handler = handler()
 
     let autofocus = handler.dispatch(id: "request-id", command: .focusFollowsMouse(.autofocus))
     let autoraise = handler.dispatch(id: "request-id", command: .focusFollowsMouse(.autoraise))
@@ -161,13 +158,12 @@ struct ConfigCommandHandlerTests {
 
   @Test("dispatch: padding updates defaults and preserves other override sides")
   func dispatchPaddingUpdatesDefaultsAndPreservesOtherOverrideSides() {
-    let spaces = Spaces(activeSpaceID: nil)
-    let tiling = makeTestTiling(spaces: spaces)
+    let tiling = makeTestTiling()
     tiling.send(
       .setPadding(
         SpacePadding(top: 1, bottom: 2, left: 3, right: 4), sides: Set(PaddingSide.allCases),
         spaceID: 1))
-    let handler = handler(spaces: spaces, tiling: tiling)
+    let handler = handler(tiling: tiling)
 
     let response = handler.dispatch(
       id: "request-id",
@@ -194,7 +190,7 @@ struct ConfigCommandHandlerTests {
     arguments: [ConfigScope.global, .currentSpace]
   )
   func dispatchRejectsOutOfRangeRatiosInGlobalAndSpaceScopes(scope: ConfigScope) {
-    let handler = handler(spaces: Spaces(activeSpaceID: 42))
+    let handler = handler(activeSpaceID: 42)
     let cases: [(IPCCommand.Config, String)] = [
       (.masterRatio(scope: scope, .absolute(0.05)), "master-ratio must be between 0.1 and 0.9"),
       (.masterRatio(scope: scope, .absolute(5)), "master-ratio must be between 0.1 and 0.9"),
@@ -243,7 +239,7 @@ struct ConfigCommandHandlerTests {
 
   @Test("dispatch: reports current values for settings given without a value")
   func dispatchReportsCurrentValuesForSettingsGivenWithoutAValue() {
-    let handler = handler(spaces: Spaces(activeSpaceID: nil))
+    let handler = handler()
     let mutations: [IPCCommand.Config] = [
       .gap(scope: .global, .absolute(6)),
       .padding(scope: .global, [PaddingSideChange(side: .top, change: .absolute(8))]),
@@ -276,9 +272,9 @@ struct ConfigCommandHandlerTests {
 
   @Test("dispatch: applies absolute and relative padding with clamping to the active Space")
   func dispatchAppliesAbsoluteAndRelativePaddingWithClampingToTheActiveSpace() {
-    let spaces = Spaces(activeSpaceID: 42)
-    let tiling = makeTestTiling(spaces: spaces)
-    let handler = handler(spaces: spaces, tiling: tiling)
+    let activeSpaceID: UInt64? = 42
+    let tiling = makeTestTiling(activeSpaceID: activeSpaceID)
+    let handler = handler(activeSpaceID: activeSpaceID, tiling: tiling)
     let all20 = PaddingSide.allCases.map { PaddingSideChange(side: $0, change: .absolute(20)) }
     #expect(handler.dispatch(id: "request-id", command: .padding(scope: .currentSpace, all20)).ok)
     #expect(
@@ -325,9 +321,9 @@ struct ConfigCommandHandlerTests {
 
   @Test("dispatch: applies absolute and relative gaps only to the active Space")
   func dispatchAppliesAbsoluteAndRelativeGapsOnlyToTheActiveSpace() {
-    let spaces = Spaces(activeSpaceID: 42)
-    let tiling = makeTestTiling(spaces: spaces)
-    let handler = handler(spaces: spaces, tiling: tiling)
+    let activeSpaceID: UInt64? = 42
+    let tiling = makeTestTiling(activeSpaceID: activeSpaceID)
+    let handler = handler(activeSpaceID: activeSpaceID, tiling: tiling)
     #expect(
       handler.dispatch(id: "request-id", command: .gap(scope: .currentSpace, .absolute(0))).ok)
     let relative = handler.dispatch(
@@ -349,9 +345,10 @@ struct ConfigCommandHandlerTests {
 
   @Test("dispatch: updates Space layout controls")
   func dispatchUpdatesSpaceLayoutControls() {
-    let spaces = Spaces(activeSpaceID: 42)
+    let activeSpaceID: UInt64? = 42
     var bounds = CGRect(x: 0, y: 0, width: 1000, height: 800)
-    let (tiling, handler) = layoutFixture(spaces: spaces, spaceID: 42, bounds: { bounds })
+    let (tiling, handler) = layoutFixture(
+      activeSpaceID: activeSpaceID, spaceID: 42, bounds: { bounds })
 
     let ratio = handler.dispatch(
       id: "request-id",
@@ -416,9 +413,10 @@ struct ConfigCommandHandlerTests {
 
   @Test("dispatch: rebalances dwindle splits and uses the ratio for new splits")
   func dispatchRebalancesDwindleSplitsAndUsesTheRatioForNewSplits() {
-    let spaces = Spaces(activeSpaceID: 42)
+    let activeSpaceID: UInt64? = 42
     var windowIDs: [CGWindowID] = [1, 2]
-    let (tiling, handler) = layoutFixture(spaces: spaces, spaceID: 42, windowIDs: { windowIDs })
+    let (tiling, handler) = layoutFixture(
+      activeSpaceID: activeSpaceID, spaceID: 42, windowIDs: { windowIDs })
     #expect(handler.dispatch(id: "request-id", command: .layout(scope: .currentSpace, .dwindle)).ok)
 
     #expect(
@@ -519,15 +517,15 @@ struct ConfigCommandHandlerTests {
     setting: String,
     existingOverride: Bool
   ) {
-    let spaces = Spaces(activeSpaceID: 42)
-    let tiling = makeTestTiling(spaces: spaces)
+    let activeSpaceID: UInt64? = 42
+    let tiling = makeTestTiling(activeSpaceID: activeSpaceID)
     tiling.send(.setGap(Int.max, spaceID: nil))
     tiling.send(
       .setPadding(
         SpacePadding(top: Int.max, bottom: Int.max, left: Int.max, right: Int.max),
         sides: Set(PaddingSide.allCases), spaceID: nil))
     if existingOverride { tiling.send(.setGap(Int.max, spaceID: 42)) }
-    let handler = handler(spaces: spaces, tiling: tiling)
+    let handler = handler(activeSpaceID: activeSpaceID, tiling: tiling)
     let previous = tiling.model.spaceSettings.settings(for: 42)
     let response = handler.dispatch(id: "request-id", command: command)
     #expect(!response.ok)
@@ -539,9 +537,9 @@ struct ConfigCommandHandlerTests {
 
   @Test("dispatch: accepts integer extremes without overflowing intermediate adjustments")
   func dispatchAcceptsIntegerExtremesWithoutOverflowingIntermediateAdjustments() {
-    let spaces = Spaces(activeSpaceID: 42)
-    let tiling = makeTestTiling(spaces: spaces)
-    let handler = handler(spaces: spaces, tiling: tiling)
+    let activeSpaceID: UInt64? = 42
+    let tiling = makeTestTiling(activeSpaceID: activeSpaceID)
+    let handler = handler(activeSpaceID: activeSpaceID, tiling: tiling)
     #expect(
       handler.dispatch(
         id: "request-id",
@@ -585,8 +583,8 @@ struct ConfigCommandHandlerTests {
 
   @Test("dispatch: updates a selected space by index")
   func dispatchUpdatesASelectedSpaceByIndex() {
-    let spaces = Spaces(activeSpaceID: 1)
-    let tiling = makeTestTiling(spaces: spaces)
+    let activeSpaceID: UInt64? = 1
+    let tiling = makeTestTiling(activeSpaceID: activeSpaceID)
     let handler = ConfigCommandHandler(
       windows: Windows(workspace: Workspace(), focusedWindowID: nil),
       tiling: tiling,
@@ -603,10 +601,10 @@ struct ConfigCommandHandlerTests {
 
   @Test("dispatch: rejects invalid space indexes")
   func dispatchRejectsInvalidSpaceIndexes() {
-    let spaces = Spaces(activeSpaceID: 1)
+    let activeSpaceID: UInt64? = 1
     let handler = ConfigCommandHandler(
       windows: Windows(workspace: Workspace(), focusedWindowID: nil),
-      tiling: makeTestTiling(spaces: spaces),
+      tiling: makeTestTiling(activeSpaceID: activeSpaceID),
       spaceIDProvider: { [1, 2] }
     )
 
@@ -626,7 +624,7 @@ struct ConfigCommandHandlerTests {
 
   @Test("dispatch: rejects active-space mutation without active space")
   func dispatchRejectsActiveSpaceMutationWithoutActiveSpace() {
-    let handler = handler(spaces: Spaces(activeSpaceID: nil))
+    let handler = handler()
     let response = handler.dispatch(
       id: "request-id",
       command: .gap(scope: .currentSpace, .absolute(10))
@@ -639,22 +637,22 @@ struct ConfigCommandHandlerTests {
 
   @Test("dispatch: rejects current-Space commands until the active Space can be read again")
   func dispatchRejectsCurrentSpaceCommandsUntilTheActiveSpaceCanBeReadAgain() {
-    var readActiveSpaceID: UInt64?
-    let spaces = Spaces(activeSpaceID: 11, activeSpaceProvider: { readActiveSpaceID })
-    let tiling = makeTestTiling(
-      spaces: spaces,
-      windows: [window(id: 1)],
-      topology: SpaceTopology(
-        spacesByID: [11: SpaceTopologyDescriptor(id: 11, displayID: "display", type: .normal)],
-        visibleSpaceIDByDisplayID: ["display": 11],
-        spaceIDsByWindowID: [1: [11]],
-        displaysByID: [
-          "display": SpaceTopologyDisplay(
-            visibleFrame: CGRect(x: 0, y: 0, width: 1_000, height: 800)
-          )
-        ]
-      )
+    let topology = SpaceTopology(
+      spacesByID: [11: SpaceTopologyDescriptor(id: 11, displayID: "display", type: .normal)],
+      visibleSpaceIDByDisplayID: ["display": 11],
+      spaceIDsByWindowID: [1: [11]],
+      displaysByID: [
+        "display": SpaceTopologyDisplay(
+          visibleFrame: CGRect(x: 0, y: 0, width: 1_000, height: 800)
+        )
+      ]
     )
+    let platform = FakePlatform(
+      snapshot: { TilingReconciliationSnapshot(windows: [window(id: 1)], topology: topology) },
+      activeSpaceID: 11
+    )
+    let tiling = Tiling(platform: platform.platform())
+    platform.activeSpace = nil
     tiling.initialize()
     let handler = ConfigCommandHandler(
       windows: Windows(workspace: Workspace(), focusedWindowID: nil),
@@ -676,7 +674,7 @@ struct ConfigCommandHandlerTests {
     #expect(tiling.model.spaceSettings.settings(for: 11).gap == SpaceSettings.defaults.gap)
     #expect(tiling.layoutState(for: 11)?.selection == .float)
 
-    readActiveSpaceID = 11
+    platform.activeSpace = 11
     #expect(
       handler.dispatch(id: "request-id", command: .gap(scope: .currentSpace, .absolute(10))).ok
     )
@@ -687,27 +685,29 @@ struct ConfigCommandHandlerTests {
   }
 
   private func layoutFixture(
-    spaces: Spaces,
+    activeSpaceID: UInt64? = nil,
     spaceID: UInt64,
     bounds: @escaping () -> CGRect = { CGRect(x: 0, y: 0, width: 1000, height: 800) },
     windowIDs: @escaping () -> [CGWindowID] = { [1, 2] }
   ) -> (Tiling, ConfigCommandHandler) {
     let tiling = Tiling(
-      snapshot: {
-        let ids = windowIDs()
-        return TilingReconciliationSnapshot(
-          windows: ids.map { window(id: $0) },
-          topology: SpaceTopology(
-            spacesByID: [
-              spaceID: SpaceTopologyDescriptor(id: spaceID, displayID: "display", type: .normal)
-            ],
-            visibleSpaceIDByDisplayID: ["display": spaceID],
-            spaceIDsByWindowID: Dictionary(uniqueKeysWithValues: ids.map { ($0, [spaceID]) }),
-            displaysByID: ["display": SpaceTopologyDisplay(visibleFrame: bounds())]
+      platform: FakePlatform(
+        snapshot: {
+          let ids = windowIDs()
+          return TilingReconciliationSnapshot(
+            windows: ids.map { window(id: $0) },
+            topology: SpaceTopology(
+              spacesByID: [
+                spaceID: SpaceTopologyDescriptor(id: spaceID, displayID: "display", type: .normal)
+              ],
+              visibleSpaceIDByDisplayID: ["display": spaceID],
+              spaceIDsByWindowID: Dictionary(uniqueKeysWithValues: ids.map { ($0, [spaceID]) }),
+              displaysByID: ["display": SpaceTopologyDisplay(visibleFrame: bounds())]
+            )
           )
-        )
-      },
-      spaces: spaces
+        },
+        activeSpaceID: activeSpaceID
+      ).platform()
     )
     tiling.initialize()
     let handler = ConfigCommandHandler(
@@ -721,10 +721,11 @@ struct ConfigCommandHandlerTests {
     TilingLayoutID(spaceID: spaceID, displayID: "display")
   }
 
-  private func handler(spaces: Spaces, tiling: Tiling? = nil) -> ConfigCommandHandler {
+  private func handler(activeSpaceID: UInt64? = nil, tiling: Tiling? = nil) -> ConfigCommandHandler
+  {
     ConfigCommandHandler(
       windows: Windows(workspace: Workspace(), focusedWindowID: nil),
-      tiling: tiling ?? makeTestTiling(spaces: spaces)
+      tiling: tiling ?? makeTestTiling(activeSpaceID: activeSpaceID)
     )
   }
 }

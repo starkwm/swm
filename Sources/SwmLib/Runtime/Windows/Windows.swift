@@ -90,11 +90,11 @@ public final class Windows {
   func directionalWindow(
     from sourceWindow: Window,
     in direction: CardinalDirection,
-    spaces: Spaces,
+    spaces: any SpacePlatform,
     isEligible: (CGWindowID) -> Bool = { _ in true }
   ) -> Window? {
     let candidateWindows = allWindows()
-    guard let topology = spaces.snapshotTopology(for: candidateWindows.map(\.id)) else {
+    guard let topology = spaces.topology(for: candidateWindows.map(\.id)) else {
       return nil
     }
     let visibleSpaceIDs = Set(topology.visibleSpaceIDByDisplayID.values)

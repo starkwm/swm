@@ -4,7 +4,7 @@ import SwmCore
 extension Tiling {
   func windowTitleDidChange(_ windowID: CGWindowID) {
     guard model.rules.contains(where: \.filtersTitle) else { return }
-    guard let identity = ruleIdentity(windowID) else { return }
+    guard let identity = platform.windows.ruleIdentity(for: windowID) else { return }
     send(.windowTitleChanged(windowID, identity))
   }
 
@@ -15,9 +15,10 @@ extension Tiling {
   }
 
   func startRuleSpaceMove(_ windowID: CGWindowID, to index: Int) {
-    ruleSpaceMoveTasks[windowID] = Task { [weak self, ruleSpaceMove] in
+    let windows = platform.windows
+    ruleSpaceMoveTasks[windowID] = Task { [weak self] in
       do {
-        try await ruleSpaceMove(windowID, index)
+        try await windows.moveToSpace(windowID, index: index)
       } catch {
         if !(error is CancellationError) {
           log("rule space move failed for window \(windowID): \(error)", level: .warn)

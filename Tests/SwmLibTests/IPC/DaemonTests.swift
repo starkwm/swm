@@ -37,11 +37,9 @@ struct DaemonTests {
   func runUpdatesApplicationSettingsThroughClientTransportAndDispatch() async throws {
     let endpoint = try TestEndpoint()
     defer { endpoint.remove() }
-    let spaces = Spaces(activeSpaceID: nil)
-    let tiling = makeTestTiling(spaces: spaces)
+    let tiling = makeTestTiling()
     let dispatcher = IPCCommandDispatcher(
       windows: Windows(workspace: Workspace()),
-      spaces: spaces,
       displays: Displays(),
       tiling: tiling
     )
@@ -63,11 +61,9 @@ struct DaemonTests {
   func runStagesTaggedRulesOverTheClientTransportUntilTheReloadCommits() async throws {
     let endpoint = try TestEndpoint()
     defer { endpoint.remove() }
-    let spaces = Spaces(activeSpaceID: nil)
-    let tiling = makeTestTiling(spaces: spaces)
+    let tiling = makeTestTiling()
     let dispatcher = IPCCommandDispatcher(
       windows: Windows(workspace: Workspace(), focusedWindowID: nil),
-      spaces: spaces,
       displays: Displays(),
       tiling: tiling
     )

@@ -31,20 +31,18 @@ func runSwm(with arguments: StartCommand) {
   let workspace = Workspace()
   let processes = Processes()
   let windows = Windows(workspace: workspace)
-  let spaces: Spaces
   do {
-    spaces = try Spaces()
+    try Spaces.requireSpaceQueries()
   } catch {
     fail("unable to initialize Space queries - \(error)")
   }
   let displays = Displays()
-  let tiling = Tiling(windows: windows, spaces: spaces)
+  let tiling = Tiling(platform: .live(windows: windows))
 
   Events.shared.configure(
     workspace: workspace,
     processes: processes,
     windows: windows,
-    spaces: spaces,
     displays: displays,
     tiling: tiling
   )
@@ -64,7 +62,6 @@ func runSwm(with arguments: StartCommand) {
 
   let daemon = Daemon(
     windows: windows,
-    spaces: spaces,
     displays: displays,
     tiling: tiling
   )

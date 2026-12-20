@@ -87,11 +87,7 @@ struct ConfigScopeCommandTests {
   @MainActor
   @Test("gap: changes preserve global defaults and independent Space adjustments")
   func gapChangesPreserveGlobalDefaultsAndIndependentSpaceAdjustments() throws {
-    let spaces = Spaces(activeSpaceID: 10)
-    let tiling = Tiling(
-      snapshot: { TilingReconciliationSnapshot(windows: [], topology: nil) },
-      spaces: spaces
-    )
+    let tiling = Tiling(platform: EmptyPlatform(activeSpaceID: 10).platform)
     let config = ConfigCommandHandler(
       windows: Windows(workspace: Workspace(), focusedWindowID: nil),
       tiling: tiling,

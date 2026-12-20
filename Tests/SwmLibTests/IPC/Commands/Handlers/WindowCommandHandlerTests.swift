@@ -107,7 +107,7 @@ struct WindowCommandHandlerTests {
     tiling.setLayout(.master, for: 10)
     let windows = Windows(workspace: Workspace(), focusedWindowID: nil)
     windows.windowsByID[2] = Window(id: 2)
-    let handler = WindowCommandHandler(windows: windows, spaces: tiling.spaces, tiling: tiling)
+    let handler = WindowCommandHandler(windows: windows, tiling: tiling)
 
     let swap = await handler.dispatch(id: "swap", command: .swapWithMaster(.id(2)))
     #expect(swap == .acknowledged(id: "swap"))
@@ -126,13 +126,13 @@ struct WindowCommandHandlerTests {
   private func handler(
     reconciler: WindowFrameReconciler? = nil
   ) -> WindowCommandHandler {
-    let spaces = Spaces(activeSpaceID: nil)
     return WindowCommandHandler(
       windows: Windows(workspace: Workspace(), focusedWindowID: nil),
-      spaces: spaces,
       tiling: Tiling(
-        snapshot: { TilingReconciliationSnapshot(windows: [], topology: nil) }, spaces: spaces,
-        frameReconciler: reconciler)
+        platform: FakePlatform(
+          snapshot: { TilingReconciliationSnapshot(windows: [], topology: nil) }
+        ).platform(frames: reconciler)
+      )
     )
   }
 }

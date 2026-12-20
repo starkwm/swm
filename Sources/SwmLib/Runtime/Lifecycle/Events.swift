@@ -17,7 +17,6 @@ public final class Events: Sendable {
     workspace: Workspace,
     processes: Processes,
     windows: Windows,
-    spaces: Spaces,
     displays: Displays,
     tiling: Tiling
   ) {
@@ -25,7 +24,6 @@ public final class Events: Sendable {
       workspace: workspace,
       processes: processes,
       windows: windows,
-      spaces: spaces,
       displays: displays,
       tiling: tiling
     )
@@ -87,7 +85,6 @@ private struct EventDependencies {
   let workspace: Workspace
   let processes: Processes
   let windows: Windows
-  let spaces: Spaces
   let displays: Displays
   let tiling: Tiling
 }

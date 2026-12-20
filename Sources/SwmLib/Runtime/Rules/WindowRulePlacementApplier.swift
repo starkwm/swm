@@ -3,8 +3,6 @@ import SwmCore
 
 @MainActor
 struct WindowRulePlacementApplier {
-  static func displayIDs() -> [String] { NSScreen.arrangedScreens.map(\.uuid) }
-
   let windows: Windows
 
   var source: (Window) -> (frame: CGRect, bounds: CGRect)? = { window in
