@@ -221,15 +221,15 @@ public final class Tiling {
     }
   }
 
-  private func readSnapshot(ruleTargets: Bool) -> TilingSnapshot {
+  private func readSnapshot(ruleTargets: RuleTargets) -> TilingSnapshot {
     let snapshot = platform.windows.tilingSnapshot()
     return TilingSnapshot(
       windows: snapshot.windows,
       topology: snapshot.topology,
       placementContext: RulePlacementContext(
         interactingWindowIDs: Set(snapshot.windows.map(\.id).filter(isInteractingWithWindow)),
-        spaceIDs: ruleTargets ? platform.spaces.allSpaceIDs() : [],
-        displayIDs: ruleTargets ? platform.spaces.displayIDs() : []
+        spaceIDs: ruleTargets.contains(.spaces) ? platform.spaces.allSpaceIDs() : [],
+        displayIDs: ruleTargets.contains(.displays) ? platform.spaces.displayIDs() : []
       )
     )
   }

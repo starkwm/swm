@@ -14,7 +14,6 @@ final class FakePlatform: WindowPlatform, SpacePlatform {
   var snapshot: () -> TilingReconciliationSnapshot
   var activeSpace: UInt64?
   var windowSpaceMembership: (() -> [CGWindowID: Set<UInt64>])?
-  var unavailableFacts: ((Set<CGWindowID>) -> Set<CGWindowID>)?
   var rulePlacement: RulePlacementHandler
   var ruleDisplayIDs: () -> [String]
   var ruleSpaceIDs: () -> [UInt64]
@@ -33,7 +32,6 @@ final class FakePlatform: WindowPlatform, SpacePlatform {
     },
     activeSpaceID: UInt64? = nil,
     windowSpaceMembership: (() -> [CGWindowID: Set<UInt64>])? = nil,
-    unavailableFacts: ((Set<CGWindowID>) -> Set<CGWindowID>)? = nil,
     rulePlacement: RulePlacementHandler? = nil,
     ruleDisplayIDs: @escaping () -> [String] = { [] },
     ruleSpaceIDs: @escaping () -> [UInt64] = { [] },
@@ -42,7 +40,6 @@ final class FakePlatform: WindowPlatform, SpacePlatform {
     self.snapshot = snapshot
     activeSpace = activeSpaceID
     self.windowSpaceMembership = windowSpaceMembership
-    self.unavailableFacts = unavailableFacts
     self.rulePlacement = rulePlacement ?? { _, _, _, _ in .deferred }
     self.ruleDisplayIDs = ruleDisplayIDs
     self.ruleSpaceIDs = ruleSpaceIDs
@@ -60,7 +57,6 @@ final class FakePlatform: WindowPlatform, SpacePlatform {
   }
 
   func windowsWithUnavailableFacts(in windowIDs: Set<CGWindowID>) -> Set<CGWindowID> {
-    if let unavailableFacts { return unavailableFacts(windowIDs) }
     return Set(
       snapshot().windows.filter { windowIDs.contains($0.id) && $0.hasUnavailableFacts }.map(\.id)
     )

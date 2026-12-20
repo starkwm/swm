@@ -128,9 +128,10 @@ extension TilingModel {
   }
 
   private var snapshotRequest: TilingEffect {
-    .readSnapshot(
-      ruleTargets: rules.contains { $0.space != nil || $0.display != nil }
-    )
+    var targets = RuleTargets()
+    if rules.contains(where: { $0.space != nil }) { targets.insert(.spaces) }
+    if rules.contains(where: { $0.display != nil }) { targets.insert(.displays) }
+    return .readSnapshot(ruleTargets: targets)
   }
 
   private mutating func perform(
