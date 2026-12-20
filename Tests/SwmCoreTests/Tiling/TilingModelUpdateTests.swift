@@ -23,7 +23,7 @@ struct TilingModelUpdateTests {
     let placing = model.update(.snapshot(snapshot)).effects
     let finished = model.update(.placementFinished(placement, 1, result)).effects
 
-    #expect(requested == [.readSnapshot(ruleTargets: false)])
+    #expect(requested == [.readSnapshot(ruleTargets: [])])
     #expect(
       placing == [
         .prepareForSynchronousMutation(1),
@@ -34,7 +34,7 @@ struct TilingModelUpdateTests {
       #expect(finished.last == .reconciled(liveWindowIDs: [1]))
       #expect(model.pendingReconcile == nil)
     } else {
-      #expect(finished == [.readSnapshot(ruleTargets: false)])
+      #expect(finished == [.readSnapshot(ruleTargets: [])])
       let refreshed = model.update(.snapshot(snapshot)).effects
       #expect(refreshed.last == .reconciled(liveWindowIDs: [1]))
       #expect(model.pendingReconcile == nil)
@@ -53,7 +53,7 @@ struct TilingModelUpdateTests {
     let second = model.update(.command(.reconcile(reflow: true))).effects
     let finished = model.update(.snapshot(snapshot)).effects
 
-    #expect(first == [.readSnapshot(ruleTargets: false)])
+    #expect(first == [.readSnapshot(ruleTargets: [])])
     #expect(second.isEmpty)
     #expect(
       finished.last
@@ -86,10 +86,14 @@ struct TilingModelUpdateTests {
     let plain = model.update(.command(.reconcile(reflow: false))).effects
     model.pendingReconcile = nil
     model.rules.append(try WindowRule.parse(arguments: ["space=2"]))
-    let targeted = model.update(.command(.reconcile(reflow: false))).effects
+    let spaces = model.update(.command(.reconcile(reflow: false))).effects
+    model.pendingReconcile = nil
+    model.rules.append(try WindowRule.parse(arguments: ["display=1"]))
+    let both = model.update(.command(.reconcile(reflow: false))).effects
 
-    #expect(plain == [.readSnapshot(ruleTargets: false)])
-    #expect(targeted == [.readSnapshot(ruleTargets: true)])
+    #expect(plain == [.readSnapshot(ruleTargets: [])])
+    #expect(spaces == [.readSnapshot(ruleTargets: .spaces)])
+    #expect(both == [.readSnapshot(ruleTargets: [.spaces, .displays])])
   }
 
   @Test("spaceMoveFinished: returns the window to tiling")
@@ -100,7 +104,7 @@ struct TilingModelUpdateTests {
     let effects = model.update(.spaceMoveFinished(1)).effects
 
     #expect(model.movingWindowIDs.isEmpty)
-    #expect(effects == [.readSnapshot(ruleTargets: false)])
+    #expect(effects == [.readSnapshot(ruleTargets: [])])
     #expect(model.pendingReconcile?.followUps == [.reflowVisibleSpaces])
   }
 
@@ -146,7 +150,7 @@ struct TilingModelUpdateTests {
     #expect(unchanged.isEmpty)
     #expect(
       changed == [
-        .logWindow("window space membership changed", 1), .readSnapshot(ruleTargets: false),
+        .logWindow("window space membership changed", 1), .readSnapshot(ruleTargets: []),
       ]
     )
     #expect(model.pendingReconcile?.followUps == [.reflowVisibleSpaces])
@@ -166,7 +170,7 @@ struct TilingModelUpdateTests {
     #expect(
       recovered == [
         .log("window accessibility facts available id: 1", level: .debug),
-        .readSnapshot(ruleTargets: false),
+        .readSnapshot(ruleTargets: []),
       ]
     )
   }
@@ -181,7 +185,7 @@ struct TilingModelUpdateTests {
 
     #expect(first == [.schedule(.reconcile, after: .zero)])
     #expect(second.isEmpty)
-    #expect(direct == [.cancel(.reconcile), .readSnapshot(ruleTargets: false)])
+    #expect(direct == [.cancel(.reconcile), .readSnapshot(ruleTargets: [])])
     #expect(model.update(.timerFired(.reconcile)).effects.isEmpty)
   }
 }

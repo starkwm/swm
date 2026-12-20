@@ -32,7 +32,7 @@ package enum TilingEffect: Equatable {
 
   /// Reads the windows and Spaces and answers with a `.snapshot` input. `ruleTargets` asks for
   /// the Space and display lists that rules with those targets read.
-  case readSnapshot(ruleTargets: Bool)
+  case readSnapshot(ruleTargets: RuleTargets)
 
   /// A reconcile finished against a snapshot of these windows.
   case reconciled(liveWindowIDs: Set<CGWindowID>)
@@ -53,4 +53,16 @@ package enum TilingEffect: Equatable {
   case logWindow(String, CGWindowID)
 
   case log(String, level: LogLevel)
+}
+
+/// The lists a reconcile snapshot must include for rules that place windows by Space or display.
+package struct RuleTargets: OptionSet, Hashable, Sendable {
+  package let rawValue: Int
+
+  package init(rawValue: Int) {
+    self.rawValue = rawValue
+  }
+
+  package static let spaces = RuleTargets(rawValue: 1 << 0)
+  package static let displays = RuleTargets(rawValue: 1 << 1)
 }

@@ -16,7 +16,7 @@ struct TilingModelLayoutsTests {
       (LayoutSelection.master, [TilingEffect.applyFrames(halves)]),
       (.monocle, [.applyFrames([1: displayFrame, 2: displayFrame])]),
       (.dwindle, [.applyDwindleFrames(layoutID(10), attempt: 0, halves)]),
-      (.float, [.readSnapshot(ruleTargets: false)]),
+      (.float, [.readSnapshot(ruleTargets: [])]),
     ]
   )
   func setLayoutCancelsAnimationsThenReflowsOrReconciles(
