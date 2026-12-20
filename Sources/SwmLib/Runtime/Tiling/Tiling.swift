@@ -12,7 +12,7 @@ public final class Tiling {
   typealias UnavailableFactsProvider = (Set<CGWindowID>) -> Set<CGWindowID>
   typealias RuleIdentityProvider = (CGWindowID) -> WindowRuleIdentity?
 
-  var model: TilingModel
+  private(set) var model: TilingModel
 
   let snapshot: SnapshotProvider
   let spaces: Spaces

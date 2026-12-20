@@ -192,13 +192,15 @@ enum FrameCommand: String, CaseIterable, Sendable, CustomTestStringConvertible {
     case .changeSplitRatio: return tiling.changeSplitRatio(.absolute(0.7), for: 10)
     case .changeSplitRatioForAllSpaces: tiling.changeSplitRatioForAllSpaces(.absolute(0.7))
     case .setGap:
-      tiling.model.spaceSettings.setGap(10, for: 10)
-      tiling.reflow(spaceID: 10)
+      tiling.send(.setGap(10, spaceID: 10))
     case .setPaddingForAllSpaces:
-      tiling.model.spaceSettings.updateAll {
-        $0.padding = SpacePadding(top: 20, bottom: 20, left: 20, right: 20)
-      }
-      tiling.reflowVisibleSpaces()
+      tiling.send(
+        .setPadding(
+          SpacePadding(top: 20, bottom: 20, left: 20, right: 20),
+          sides: Set(PaddingSide.allCases),
+          spaceID: nil
+        )
+      )
     case .swapWindow: return tiling.swapWindow(2, in: .down)
     case .swapWindowWithMaster: return tiling.swapWindowWithMaster(3)
     case .swapWindowInOrder: return tiling.swapWindowInOrder(1, in: .next)

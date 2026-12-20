@@ -24,9 +24,11 @@ struct PaddingCommandTests {
       spaceIDProvider: { [10, 20] }
     )
     let initial = SpacePadding(top: 10, bottom: 20, left: 30, right: 40)
-    tiling.model.spaceSettings.updateAll { $0.padding = initial }
-    tiling.model.spaceSettings.setPadding(
-      SpacePadding(top: 1, bottom: 2, left: 3, right: 4), for: 10)
+    let allSides = Set(PaddingSide.allCases)
+    tiling.send(.setPadding(initial, sides: allSides, spaceID: nil))
+    tiling.send(
+      .setPadding(SpacePadding(top: 1, bottom: 2, left: 3, right: 4), sides: allSides, spaceID: 10)
+    )
 
     func send(_ values: [String]) throws -> IPCResponse {
       let selection = scope == "global" ? [] : ["--space", scope]
