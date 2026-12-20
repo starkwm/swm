@@ -126,7 +126,8 @@ public final class Tiling {
   }
 
   func layoutPlan(for layoutID: TilingLayoutID) -> [CGWindowID: CGRect]? {
-    model.layoutPlan(for: layoutID)
+    var model = model
+    return model.layoutPlan(for: layoutID)
   }
 
   func masterWindowID(inLayoutContaining windowID: CGWindowID) -> CGWindowID? {
@@ -194,6 +195,8 @@ public final class Tiling {
           "tiling invariants violated: \(invariantViolations(liveWindowIDs: liveWindowIDs))"
         )
       case .schedule(let timer, let delay):
+        // A nested input run by an earlier effect may already have cancelled this timer.
+        guard model.scheduledTimers.contains(timer) else { continue }
         schedule(timer, after: delay)
       case .cancel(let timer):
         timers.removeValue(forKey: timer)?.cancel()
