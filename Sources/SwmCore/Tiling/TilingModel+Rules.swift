@@ -1,12 +1,9 @@
 import CoreGraphics
 
 /// Platform facts rule placement reads.
-package struct RulePlacementContext {
+package struct RulePlacementContext: Equatable {
   /// Windows the user is dragging or resizing, which rules leave alone.
   package var interactingWindowIDs = Set<CGWindowID>()
-
-  /// Windows already moving to a rule's Space.
-  package var movingWindowIDs = Set<CGWindowID>()
 
   /// Every Space, in Mission Control order, for rules that target a Space by index.
   package var spaceIDs = [UInt64]()
@@ -16,12 +13,10 @@ package struct RulePlacementContext {
 
   package init(
     interactingWindowIDs: Set<CGWindowID> = [],
-    movingWindowIDs: Set<CGWindowID> = [],
     spaceIDs: [UInt64] = [],
     displayIDs: [String] = []
   ) {
     self.interactingWindowIDs = interactingWindowIDs
-    self.movingWindowIDs = movingWindowIDs
     self.spaceIDs = spaceIDs
     self.displayIDs = displayIDs
   }
@@ -61,7 +56,7 @@ extension TilingModel {
       if desired.display == nil { applied.display = nil }
       if desired.space == nil { applied.space = nil }
       defer { windows[window.id, default: WindowRecord()].appliedPlacement = applied }
-      guard !context.movingWindowIDs.contains(window.id) else { continue }
+      guard !movingWindowIDs.contains(window.id) else { continue }
       var placement = WindowRulePlacement(
         grid: desired.grid != applied.grid ? desired.grid : nil,
         display: desired.display != applied.display ? desired.display : nil,
@@ -81,6 +76,7 @@ extension TilingModel {
         applied.space = space
         if spaceID != layoutID.spaceID {
           applied.grid = nil
+          movingWindowIDs.insert(window.id)
           effects.append(.prepareForSynchronousMutation(window.id))
           effects.append(.moveToSpace(window.id, index: space))
           continue

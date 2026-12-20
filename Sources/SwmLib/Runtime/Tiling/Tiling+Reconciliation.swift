@@ -4,46 +4,21 @@ import SwmCore
 extension Tiling {
   /// Reads the windows and Spaces, applies rule placements, and fits the layouts to them.
   func reconcile() {
-    var snapshot = snapshot()
-    guard let topology = snapshot.topology else {
-      update { $0.suspendTopology(effects: &$1) }
-      return
-    }
-    let start = model.beginReconcile(windows: snapshot.windows, topology: topology)
-    let placedWindowIDs = applyRulePlacements(start.actions, snapshot: snapshot)
-    if !placedWindowIDs.isEmpty {
-      snapshot = self.snapshot()
-    }
-    guard let topology = snapshot.topology else {
-      update { $0.suspendTopology(effects: &$1) }
-      return
-    }
-    update {
-      $0.reconcile(
-        start,
-        windows: snapshot.windows,
-        topology: topology,
-        placedWindowIDs: placedWindowIDs,
-        movingWindowIDs: Set(ruleSpaceMoveTasks.keys),
-        effects: &$1
-      )
-    }
-    let liveIDs = Set(snapshot.windows.map(\.id))
-    assert(
-      invariantViolations(liveWindowIDs: liveIDs).isEmpty,
-      "tiling invariants violated: \(invariantViolations(liveWindowIDs: liveIDs))"
-    )
+    send(.reconcile(reflow: false))
   }
 
   func windowDidFocus(_ windowID: CGWindowID) {
-    model.windowDidFocus(windowID)
+    send(.windowFocused(windowID))
   }
 
   func reconcileAndReflowVisibleSpaces() {
+    cancelScheduledReconcile()
+    send(.reconcile(reflow: true))
+  }
+
+  func cancelScheduledReconcile() {
     scheduledReconcile?.cancel()
     scheduledReconcile = nil
-    reconcile()
-    reflowVisibleSpaces()
   }
 
   func scheduleReconcileAndReflow() {
@@ -63,7 +38,7 @@ extension Tiling {
     if frameReconciler?.shouldSuppressNotification(for: windowID) == true {
       return
     }
-    update { $0.windowFrameDidChange(windowID, effects: &$1) }
+    send(.windowFrameChanged(windowID))
   }
 
   func updateMembershipPolling() {

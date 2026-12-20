@@ -359,7 +359,7 @@ extension TilingModel {
     reflow: (inout TilingModel, inout [TilingEffect]) -> Void
   ) {
     if selection == .float {
-      effects.append(.reconcile)
+      requestReconcile(then: nil, effects: &effects)
     } else {
       reflow(&self, &effects)
     }

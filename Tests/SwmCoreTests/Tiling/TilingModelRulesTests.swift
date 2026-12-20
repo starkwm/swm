@@ -96,7 +96,7 @@ struct TilingModelRulesTests {
     var snapshot = window(id: 1)
     switch reason {
     case "interacting": context.interactingWindowIDs = [1]
-    case "moving": context.movingWindowIDs = [1]
+    case "moving": model.movingWindowIDs = [1]
     case "minimized":
       snapshot = TilingWindowSnapshot(
         id: 1, displayID: "display", subrole: "AXStandardWindow", isMinimized: true,
@@ -111,6 +111,7 @@ struct TilingModelRulesTests {
 
     let waiting = Self.place(placement, in: &model, window: snapshot, context: context)
     model.topology = TilingModel.tiling([1], spaceIDs: [10, 11]).topology
+    model.movingWindowIDs = []
     let ready = Self.place(placement, in: &model)
 
     #expect(waiting.isEmpty)

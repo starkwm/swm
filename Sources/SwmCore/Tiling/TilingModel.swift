@@ -26,6 +26,12 @@ package struct TilingModel: Equatable {
   /// The Space topology of the last reconcile, or `nil` while it is unavailable.
   package var topology: SpaceTopology?
 
+  /// Windows moving to a rule's Space. They stay out of their layouts until the move finishes.
+  package var movingWindowIDs = Set<CGWindowID>()
+
+  /// A reconcile waiting for a snapshot or for rule placements.
+  package var pendingReconcile: PendingReconcile?
+
   /// A window focused before reconcile placed it in a layout.
   package var pendingFocusedWindowID: CGWindowID?
 

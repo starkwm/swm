@@ -79,7 +79,7 @@ final class ConfigReload {
 
   func commit(token: String) throws {
     let transaction = try close(token: token)
-    tiling.replaceRules(transaction.staging.rules)
+    tiling.send(.setRules(transaction.staging.rules))
     log("configuration reload committed", level: .info)
   }
 
@@ -88,8 +88,7 @@ final class ConfigReload {
     if windows.focusFollowsMouseMode != settings.focusFollowsMouse {
       windows.setFocusFollowsMouseMode(settings.focusFollowsMouse)
     }
-    let spacesChanged = tiling.model.spaceSettings.snapshot() != settings.spaces
-    tiling.model.spaceSettings.restore(settings.spaces)
+    let spacesChanged = tiling.send(.restoreSpaceSettings(settings.spaces)) == .done
     if tiling.restoreSettings(settings.tiling) || spacesChanged {
       tiling.reconcileAndReflowVisibleSpaces()
     }
