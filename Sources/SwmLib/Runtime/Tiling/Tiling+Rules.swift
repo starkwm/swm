@@ -3,12 +3,12 @@ import SwmCore
 
 extension Tiling {
   func addRule(_ rule: WindowRule) throws {
-    try rules.appendUniquelyLabeled(rule)
+    try model.rules.appendUniquelyLabeled(rule)
     reconcileAndReflowVisibleSpaces()
   }
 
   func removeRule(selector: String) throws {
-    try rules.remove(selector: selector)
+    try model.rules.remove(selector: selector)
     reconcileAndReflowVisibleSpaces()
   }
 
@@ -17,16 +17,17 @@ extension Tiling {
   }
 
   func replaceRules(_ rules: [WindowRule]) {
-    self.rules = rules
+    model.rules = rules
     reconcileAndReflowVisibleSpaces()
   }
 
   func windowTitleDidChange(_ windowID: CGWindowID) {
-    guard rules.contains(where: \.filtersTitle) else { return }
+    guard model.rules.contains(where: \.filtersTitle) else { return }
     guard let identity = ruleIdentity(windowID) else { return }
-    guard WindowRuleActions.resolve(rules, for: identity) != ruleActionsByWindowID[windowID] else {
-      return
-    }
+    guard
+      WindowRuleActions.resolve(model.rules, for: identity)
+        != model.windows[windowID]?.ruleActions
+    else { return }
     scheduleReconcileAndReflow()
   }
 
@@ -41,19 +42,21 @@ extension Tiling {
     snapshot: TilingReconciliationSnapshot
   ) -> Set<CGWindowID> {
     guard let topology = snapshot.topology else { return [] }
-    appliedRulePlacements = appliedRulePlacements.filter { actions[$0.key] != nil }
+    for windowID in model.windows.keys where actions[windowID] == nil {
+      model.windows[windowID]?.appliedPlacement = nil
+    }
     var changedWindowIDs = Set<CGWindowID>()
     for window in snapshot.windows.sorted(by: { $0.id < $1.id }) {
       let desired = actions[window.id]?.placement ?? WindowRulePlacement()
       if desired.isEmpty {
-        appliedRulePlacements.removeValue(forKey: window.id)
+        model.windows[window.id]?.appliedPlacement = nil
         continue
       }
-      var applied = appliedRulePlacements[window.id] ?? WindowRulePlacement()
+      var applied = model.windows[window.id]?.appliedPlacement ?? WindowRulePlacement()
       if desired.grid == nil { applied.grid = nil }
       if desired.display == nil { applied.display = nil }
       if desired.space == nil { applied.space = nil }
-      defer { appliedRulePlacements[window.id] = applied }
+      defer { model.windows[window.id, default: WindowRecord()].appliedPlacement = applied }
       guard ruleSpaceMoveTasks[window.id] == nil else { continue }
       var placement = WindowRulePlacement(
         grid: desired.grid != applied.grid ? desired.grid : nil,
@@ -91,10 +94,8 @@ extension Tiling {
       } else {
         destinationLayoutID = layoutID
       }
-      let selection = layoutsByID[destinationLayoutID]?.selection ?? defaultState.selection
-      if !window.isResizable
-        || (selection != .float && !floatingOverrideWindowIDs.contains(window.id))
-      {
+      let selection = model.layouts[destinationLayoutID]?.selection ?? model.defaults.selection
+      if !window.isResizable || (selection != .float && !model.isFloatingOverride(window.id)) {
         placement.grid = nil
       }
       guard !placement.isEmpty else { continue }

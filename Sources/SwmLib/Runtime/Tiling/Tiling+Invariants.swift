@@ -1,19 +1,19 @@
 import CoreGraphics
+import SwmCore
 
 extension Tiling {
   /// Describes each way the tiling state disagrees with itself or with the live windows.
   ///
   /// A completed reconcile leaves no violations. Layout trees hold only live windows, every
-  /// tree leaf maps back to its layout, and per-window state holds only live windows.
+  /// tree leaf maps back to its layout, and only live windows have records.
   func invariantViolations(liveWindowIDs: Set<CGWindowID>) -> [String] {
     var violations = [String]()
-
-    for (layoutID, state) in layoutsByID {
+    for (layoutID, state) in model.layouts {
       let treeIDs = Set(state.tree?.windowIDs ?? [])
       for windowID in treeIDs.subtracting(liveWindowIDs).sorted() {
         violations.append("layout \(layoutID) holds closed window \(windowID)")
       }
-      for windowID in treeIDs.sorted() where layoutIDByWindowID[windowID] != layoutID {
+      for windowID in treeIDs.sorted() where model.layoutID(of: windowID) != layoutID {
         violations.append("window \(windowID) in layout \(layoutID) maps to another layout")
       }
       for windowID in state.omittedWindowIDs.subtracting(treeIDs).sorted() {
@@ -23,34 +23,19 @@ extension Tiling {
         violations.append("layout \(layoutID) focuses window \(focusedWindowID) outside its tree")
       }
     }
-
-    for (windowID, layoutID) in layoutIDByWindowID.sorted(by: { $0.key < $1.key }) {
-      if layoutsByID[layoutID]?.tree?.windowIDs.contains(windowID) != true {
+    for (windowID, record) in model.windows.sorted(by: { $0.key < $1.key }) {
+      if !liveWindowIDs.contains(windowID) {
+        violations.append("record kept for closed window \(windowID)")
+      }
+      if let layoutID = record.layoutID,
+        model.layouts[layoutID]?.tree?.windowIDs.contains(windowID) != true
+      {
         violations.append("window \(windowID) maps to layout \(layoutID) without a leaf there")
       }
     }
-
-    let perWindowStores: [(String, Set<CGWindowID>)] = [
-      ("layoutIDByWindowID", Set(layoutIDByWindowID.keys)),
-      ("manualFloatingByWindowID", Set(manualFloatingByWindowID.keys)),
-      ("floatingOverrideWindowIDs", floatingOverrideWindowIDs),
-      ("fixedSizeLayoutIDByWindowID", Set(fixedSizeLayoutIDByWindowID.keys)),
-      ("dispositionByWindowID", Set(dispositionByWindowID.keys)),
-      ("minimumSizeByWindowID", Set(minimumSizeByWindowID.keys)),
-      ("appliedRulePlacements", Set(appliedRulePlacements.keys)),
-      ("ruleActionsByWindowID", Set(ruleActionsByWindowID.keys)),
-      ("unavailableFactWindowIDs", unavailableFactWindowIDs),
-    ]
-    for (name, windowIDs) in perWindowStores {
-      for windowID in windowIDs.subtracting(liveWindowIDs).sorted() {
-        violations.append("\(name) holds closed window \(windowID)")
-      }
-    }
-
-    for layoutID in dwindleAttempts.keys.sorted() where layoutsByID[layoutID] == nil {
+    for layoutID in model.dwindleAttempts.keys.sorted() where model.layouts[layoutID] == nil {
       violations.append("dwindle attempt for removed layout \(layoutID)")
     }
-
     return violations
   }
 }

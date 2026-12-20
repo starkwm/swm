@@ -13,19 +13,20 @@ extension Tiling {
     }
     var windows = snapshot.windows.sorted { $0.id < $1.id }
     var liveIDs = Set(windows.map(\.id))
-    let previousFloatingIDs = floatingOverrideWindowIDs
-    manualFloatingByWindowID = manualFloatingByWindowID.filter { liveIDs.contains($0.key) }
-    minimumSizeByWindowID = minimumSizeByWindowID.filter { liveIDs.contains($0.key) }
+    let previousFloatingIDs = model.floatingOverrideWindowIDs
     let actions = Dictionary(
       uniqueKeysWithValues: windows.map {
-        ($0.id, WindowRuleActions.resolve(rules, for: $0))
+        ($0.id, WindowRuleActions.resolve(model.rules, for: $0))
       }
     )
-    ruleActionsByWindowID = actions
-    floatingOverrideWindowIDs = Set(
-      windows.filter {
-        manualFloatingByWindowID[$0.id] ?? (actions[$0.id]?.manage == false)
-      }.map(\.id)
+    model.set(\.ruleActions, to: actions)
+    model.set(
+      \.floatingOverride,
+      for: Set(
+        windows.filter {
+          model.windows[$0.id]?.manualFloating ?? (actions[$0.id]?.manage == false)
+        }.map(\.id)
+      )
     )
     let placedWindowIDs = applyRulePlacements(actions, snapshot: snapshot)
     if !placedWindowIDs.isEmpty {
@@ -37,10 +38,10 @@ extension Tiling {
       suspendTopology()
       return
     }
-    for windowID in placedWindowIDs { layoutIDByWindowID.removeValue(forKey: windowID) }
+    for windowID in placedWindowIDs { model.windows[windowID]?.layoutID = nil }
     spaces.retainSettings(for: Set(topology.spacesByID.keys))
     let availableLayoutIDs = topology.layoutIDs
-    let previousLayoutsByID = layoutsByID
+    let previousLayoutsByID = model.layouts
     let resolvedSpaceIDs = Set(availableLayoutIDs.map(\.spaceID))
     let unresolvedSpaceIDs = Set(
       topology.spacesByID.values
@@ -51,9 +52,9 @@ extension Tiling {
       previousLayoutsByID.keys.filter { unresolvedSpaceIDs.contains($0.spaceID) }
     )
 
-    layoutsByID = layoutsByID.filter { retainedLayoutIDs.contains($0.key) }
-    for layoutID in availableLayoutIDs where layoutsByID[layoutID] == nil {
-      layoutsByID[layoutID] = initialState(
+    model.layouts = model.layouts.filter { retainedLayoutIDs.contains($0.key) }
+    for layoutID in availableLayoutIDs where model.layouts[layoutID] == nil {
+      model.layouts[layoutID] = initialState(
         for: layoutID,
         previousLayoutsByID: previousLayoutsByID
       )
@@ -62,12 +63,12 @@ extension Tiling {
     var retainedWindowIDsByLayoutID = [TilingLayoutID: Set<CGWindowID>]()
     var omittedWindowIDsByLayoutID = [TilingLayoutID: Set<CGWindowID>]()
     var newLayoutIDByWindowID = [CGWindowID: TilingLayoutID]()
-    fixedSizeLayoutIDByWindowID.removeAll(keepingCapacity: true)
-    dispositionByWindowID.removeAll(keepingCapacity: true)
+    var fixedSizeLayoutIDByWindowID = [CGWindowID: TilingLayoutID]()
+    var dispositionByWindowID = [CGWindowID: WindowDisposition]()
 
     for window in windows {
       if ruleSpaceMoveTasks[window.id] != nil {
-        if let layoutID = layoutIDByWindowID[window.id], retainedLayoutIDs.contains(layoutID) {
+        if let layoutID = model.layoutID(of: window.id), retainedLayoutIDs.contains(layoutID) {
           retainedWindowIDsByLayoutID[layoutID, default: []].insert(window.id)
           omittedWindowIDsByLayoutID[layoutID, default: []].insert(window.id)
           newLayoutIDByWindowID[window.id] = layoutID
@@ -95,7 +96,7 @@ extension Tiling {
       case .tiled:
         if let layoutID = topology.layoutID(for: window.id, on: window.displayID) {
           placement = (layoutID, window.isMinimized)
-        } else if let layoutID = layoutIDByWindowID[window.id],
+        } else if let layoutID = model.layoutID(of: window.id),
           retainedLayoutIDs.contains(layoutID)
         {
           placement = (layoutID, true)
@@ -105,7 +106,7 @@ extension Tiling {
 
       case .excluded(.nativeFullscreen), .pending:
         guard
-          let layoutID = layoutIDByWindowID[window.id],
+          let layoutID = model.layoutID(of: window.id),
           retainedLayoutIDs.contains(layoutID)
         else {
           continue
@@ -123,8 +124,12 @@ extension Tiling {
       newLayoutIDByWindowID[window.id] = placement.layoutID
     }
 
+    model.set(\.disposition, to: dispositionByWindowID)
+    model.set(\.fixedSizeLayoutID, to: fixedSizeLayoutIDByWindowID)
+
+    let floatingIDs = model.floatingOverrideWindowIDs
     for layoutID in retainedLayoutIDs {
-      guard var state = layoutsByID[layoutID] else { continue }
+      guard var state = model.layouts[layoutID] else { continue }
       let desiredWindowIDs = retainedWindowIDsByLayoutID[layoutID] ?? []
 
       let retainedWindowIDs = Set(state.tree?.windowIDs ?? [])
@@ -135,7 +140,7 @@ extension Tiling {
 
       if let focusedWindowID = state.focusedWindowID,
         !desiredWindowIDs.contains(focusedWindowID)
-          || floatingOverrideWindowIDs.contains(focusedWindowID)
+          || floatingIDs.contains(focusedWindowID)
       {
         state.focusedWindowID = nil
       }
@@ -152,47 +157,48 @@ extension Tiling {
       }
 
       state.omittedWindowIDs = omittedWindowIDsByLayoutID[layoutID] ?? []
-      layoutsByID[layoutID] = state
+      model.layouts[layoutID] = state
     }
 
-    if let previous = currentTopology,
+    let previousLayoutIDByWindowID = model.windows.compactMapValues(\.layoutID)
+    if let previous = model.topology,
       previous.displaysByID != topology.displaysByID
         || previous.visibleSpaceIDByDisplayID != topology.visibleSpaceIDByDisplayID
         || previous.spacesByID != topology.spacesByID
     {
       frameReconciler?.cancelAnimations()
     } else {
-      let changedIDs = Set(layoutIDByWindowID.keys).union(newLayoutIDByWindowID.keys)
-        .union(liveIDs).union(currentTopology?.spaceIDsByWindowID.keys.map { $0 } ?? [])
+      let changedIDs = Set(previousLayoutIDByWindowID.keys).union(newLayoutIDByWindowID.keys)
+        .union(liveIDs).union(model.topology?.spaceIDsByWindowID.keys.map { $0 } ?? [])
         .filter {
-          layoutIDByWindowID[$0] != newLayoutIDByWindowID[$0]
-            || currentTopology?.spaceIDsByWindowID[$0] != topology.spaceIDsByWindowID[$0]
+          previousLayoutIDByWindowID[$0] != newLayoutIDByWindowID[$0]
+            || model.topology?.spaceIDsByWindowID[$0] != topology.spaceIDsByWindowID[$0]
             || !liveIDs.contains($0)
-            || previousFloatingIDs.contains($0) != floatingOverrideWindowIDs.contains($0)
+            || previousFloatingIDs.contains($0) != floatingIDs.contains($0)
         }
       frameReconciler?.cancelAnimations(for: changedIDs)
     }
-    let omittedIDs = Set(layoutsByID.values.flatMap(\.omittedWindowIDs))
+    let omittedIDs = Set(model.layouts.values.flatMap(\.omittedWindowIDs))
       .union(windows.filter(\.isMinimized).map(\.id))
     frameReconciler?.retainWindows(liveIDs.subtracting(omittedIDs))
-    currentTopology = topology
-    layoutIDByWindowID = newLayoutIDByWindowID
-    if let windowID = pendingFocusedWindowID {
-      pendingFocusedWindowID = nil
+    model.topology = topology
+    model.set(\.layoutID, to: newLayoutIDByWindowID)
+    if let windowID = model.pendingFocusedWindowID {
+      model.pendingFocusedWindowID = nil
       if liveIDs.contains(windowID) {
         windowDidFocus(windowID)
       }
     }
-    for (id, attempt) in dwindleAttempts where dwindleContext(id) != attempt.context {
+    for (id, attempt) in model.dwindleAttempts where dwindleContext(id) != attempt.context {
       frameReconciler?.cancelAnimations(for: attempt.context.tree?.windowIDs ?? [])
-      dwindleAttempts.removeValue(forKey: id)
+      model.dwindleAttempts.removeValue(forKey: id)
     }
     let unavailableIDs = Set(windows.filter(\.hasUnavailableFacts).map(\.id))
-    if unavailableIDs != unavailableFactWindowIDs {
-      unavailableFactWindowIDs = unavailableIDs
-      factRetryInterval = 1
-      factRetryCountdown = 1
+    if unavailableIDs != model.unavailableFactWindowIDs {
+      model.set(\.factsUnavailable, for: unavailableIDs)
+      model.factRetry = FactRetryState()
     }
+    model.retainWindows(liveIDs)
     updateMembershipPolling()
     assert(
       invariantViolations(liveWindowIDs: liveIDs).isEmpty,
@@ -201,16 +207,13 @@ extension Tiling {
   }
 
   func windowDidFocus(_ windowID: CGWindowID) {
-    pendingFocusedWindowID = nil
-    guard !floatingOverrideWindowIDs.contains(windowID) else { return }
-    guard let layoutID = layoutIDByWindowID[windowID] else {
-      pendingFocusedWindowID = windowID
+    model.pendingFocusedWindowID = nil
+    guard !model.isFloatingOverride(windowID) else { return }
+    guard let layoutID = model.layoutID(of: windowID) else {
+      model.pendingFocusedWindowID = windowID
       return
     }
-    guard var state = layoutsByID[layoutID] else { return }
-
-    state.focusedWindowID = windowID
-    layoutsByID[layoutID] = state
+    model.layouts[layoutID]?.focusedWindowID = windowID
   }
 
   func reconcileAndReflowVisibleSpaces() {
@@ -237,17 +240,17 @@ extension Tiling {
     if frameReconciler?.shouldSuppressNotification(for: windowID) == true {
       return
     }
-    guard !floatingOverrideWindowIDs.contains(windowID) else { return }
-    if let id = layoutIDByWindowID[windowID], dwindleAttempts[id]?.verified == true {
-      dwindleAttempts.removeValue(forKey: id)
+    guard !model.isFloatingOverride(windowID) else { return }
+    if let id = model.layoutID(of: windowID), model.dwindleAttempts[id]?.verified == true {
+      model.dwindleAttempts.removeValue(forKey: id)
     }
     scheduleReconcileAndReflow()
   }
 
   func updateMembershipPolling() {
     guard
-      defaultState.selection != .float
-        || layoutsByID.values.contains(where: { $0.selection != .float })
+      model.defaults.selection != .float
+        || model.layouts.values.contains(where: { $0.selection != .float })
     else {
       membershipPollingTask?.cancel()
       membershipPollingTask = nil
@@ -270,8 +273,8 @@ extension Tiling {
 
   private func reflowIfMembershipChanged() {
     let membership = windowSpaceMembership()
-    let previousMembership = currentTopology?.spaceIDsByWindowID ?? [:]
-    guard currentTopology == nil || membership != previousMembership else {
+    let previousMembership = model.topology?.spaceIDsByWindowID ?? [:]
+    guard model.topology == nil || membership != previousMembership else {
       retryUnavailableFacts()
       return
     }
@@ -291,15 +294,14 @@ extension Tiling {
   }
 
   private func retryUnavailableFacts() {
-    guard !unavailableFactWindowIDs.isEmpty else { return }
-    factRetryCountdown -= 1
-    guard factRetryCountdown <= 0 else { return }
+    let unavailableIDs = model.unavailableFactWindowIDs
+    guard !unavailableIDs.isEmpty else { return }
+    model.factRetry.countdown -= 1
+    guard model.factRetry.countdown <= 0 else { return }
 
-    factRetryInterval = min(factRetryInterval * 2, Self.maximumFactRetryInterval)
-    factRetryCountdown = factRetryInterval
-    let recoveredWindowIDs = unavailableFactWindowIDs.subtracting(
-      unavailableFacts(unavailableFactWindowIDs)
-    )
+    model.factRetry.interval = min(model.factRetry.interval * 2, FactRetryState.maximumInterval)
+    model.factRetry.countdown = model.factRetry.interval
+    let recoveredWindowIDs = unavailableIDs.subtracting(unavailableFacts(unavailableIDs))
     guard !recoveredWindowIDs.isEmpty else { return }
 
     for windowID in recoveredWindowIDs.sorted() {
@@ -310,8 +312,8 @@ extension Tiling {
 
   private func suspendTopology() {
     frameReconciler?.cancelAnimations()
-    currentTopology = nil
-    dwindleAttempts.removeAll()
+    model.topology = nil
+    model.dwindleAttempts.removeAll()
     updateMembershipPolling()
   }
 
@@ -323,7 +325,7 @@ extension Tiling {
       previousLayoutsByID
       .filter { $0.key.spaceID == layoutID.spaceID }
       .min { $0.key.displayID < $1.key.displayID }?
-      .value ?? defaultState
+      .value ?? model.defaults
     state.tree = nil
     state.omittedWindowIDs = []
     state.focusedWindowID = nil

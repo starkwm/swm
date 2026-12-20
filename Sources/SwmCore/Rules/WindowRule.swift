@@ -1,6 +1,6 @@
 import Foundation
 
-package struct WindowRule: Encodable {
+package struct WindowRule: Encodable, Equatable {
   package static let keys = [
     "label", "app", "title", "bundle-id", "manage", "grid", "display", "space",
   ]
@@ -102,6 +102,11 @@ package struct WindowRule: Encodable {
     matches(bundleID, exactly: window.bundleID, inverted: bundleIDInverted)
       && app?.matches(window.app) != false
       && title?.matches(window.title) != false
+  }
+
+  /// Rules are equal when they were parsed from the same arguments.
+  package static func == (lhs: WindowRule, rhs: WindowRule) -> Bool {
+    lhs.values == rhs.values
   }
 
   package func encode(to encoder: Encoder) throws {
