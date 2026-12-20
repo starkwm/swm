@@ -38,6 +38,7 @@ let package = Package(
     .executableTarget(
       name: "Swm",
       dependencies: [
+        "SwmCore",
         "SwmLib",
         .product(name: "ArgumentParser", package: "swift-argument-parser"),
       ],
@@ -46,9 +47,14 @@ let package = Package(
     .systemLibrary(name: "CHIServices"),
     .systemLibrary(name: "CSkyLight"),
     .target(
+      name: "SwmCore",
+      swiftSettings: releaseDebugSettings
+    ),
+    .target(
       name: "SwmLib",
       dependencies: [
         "CHIServices",
+        "SwmCore",
         "CSkyLight",
         .product(name: "StarkIPC", package: "stark-ipc"),
         .product(name: "StarkSkyLight", package: "stark-skylight"),
@@ -57,12 +63,16 @@ let package = Package(
       linkerSettings: privateFrameworkLinkerSettings
     ),
     .testTarget(
+      name: "SwmCoreTests",
+      dependencies: ["SwmCore"]
+    ),
+    .testTarget(
       name: "SwmLibTests",
       dependencies: ["SwmLib"]
     ),
     .testTarget(
       name: "SwmTests",
-      dependencies: ["Swm"]
+      dependencies: ["Swm", "SwmCore"]
     ),
   ],
   swiftLanguageModes: [.v6]

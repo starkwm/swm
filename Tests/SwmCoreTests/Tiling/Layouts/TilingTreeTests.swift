@@ -1,7 +1,7 @@
 import CoreGraphics
 import Testing
 
-@testable import SwmLib
+@testable import SwmCore
 
 @Suite("TilingTree")
 struct TilingTreeTests {

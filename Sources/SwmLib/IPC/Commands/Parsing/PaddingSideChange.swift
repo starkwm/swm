@@ -1,3 +1,5 @@
+import SwmCore
+
 public struct PaddingSideChange: Codable, Equatable, Sendable {
   static func applying(
     _ changes: [Self],

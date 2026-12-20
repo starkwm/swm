@@ -1,4 +1,5 @@
 import CoreGraphics
+import SwmCore
 import Testing
 
 @testable import SwmLib

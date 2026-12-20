@@ -1,8 +1,8 @@
 /// A rule argument that cannot be parsed into a ``WindowRule``.
-struct WindowRuleError: Error, Equatable, CustomStringConvertible {
-  let message: String
+package struct WindowRuleError: Error, Equatable, CustomStringConvertible {
+  package let message: String
 
-  var description: String {
+  package var description: String {
     message
   }
 }

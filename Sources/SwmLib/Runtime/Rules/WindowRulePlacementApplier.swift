@@ -1,4 +1,5 @@
 import AppKit
+import SwmCore
 
 @MainActor
 struct WindowRulePlacementApplier {

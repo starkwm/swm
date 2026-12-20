@@ -1,3 +1,5 @@
+import SwmCore
+
 @MainActor
 struct IPCCommandDispatcher {
   private let windows: Windows
@@ -106,7 +108,7 @@ struct IPCCommandDispatcher {
       let focusedSpace = snapshot.displays.flatMap(\.spaces).first(where: { $0.id == focusedID })
     {
       Events.shared.handle(
-        .space(.changed(Space(id: focusedID.rawValue, type: SpaceType(focusedSpace.type))))
+        .space(.changed(Space(id: focusedID.rawValue, type: SwmCore.SpaceType(focusedSpace.type))))
       )
     } else {
       SpaceLifecycleHandler(spaces: spaces, windows: windows, tiling: tiling)

@@ -19,7 +19,7 @@ public enum CardinalDirection: String, Equatable, Codable, Sendable {
     }
   }
 
-  func neighbor<ID: Comparable & Hashable>(
+  package func neighbor<ID: Comparable & Hashable>(
     of id: ID,
     in framesByID: [ID: CGRect]
   ) -> ID? {
@@ -70,8 +70,8 @@ public enum CardinalDirection: String, Equatable, Codable, Sendable {
 }
 
 private struct DirectionalCandidate<ID> {
-  let id: ID
-  let isAligned: Bool
-  let primaryDistance: CGFloat
-  let perpendicularDistance: CGFloat
+  package let id: ID
+  package let isAligned: Bool
+  package let primaryDistance: CGFloat
+  package let perpendicularDistance: CGFloat
 }

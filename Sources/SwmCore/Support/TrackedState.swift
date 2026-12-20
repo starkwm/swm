@@ -1,20 +1,20 @@
-struct TrackedState<Value: Equatable>: CustomStringConvertible {
-  private(set) var current: Value?
+package struct TrackedState<Value: Equatable>: CustomStringConvertible {
+  package private(set) var current: Value?
 
-  private(set) var last: Value?
+  package private(set) var last: Value?
 
   private var lastKnown: Value?
 
-  var description: String {
+  package var description: String {
     "current: \(current.map { "\($0)" } ?? "nil"), last: \(last.map { "\($0)" } ?? "nil")"
   }
 
-  init(current: Value?) {
+  package init(current: Value?) {
     self.current = current
     last = current
   }
 
-  mutating func update(to value: Value) {
+  package mutating func update(to value: Value) {
     guard value != current else { return }
 
     let previous = current ?? lastKnown
@@ -25,7 +25,7 @@ struct TrackedState<Value: Equatable>: CustomStringConvertible {
     }
   }
 
-  mutating func invalidate() {
+  package mutating func invalidate() {
     guard let current else { return }
 
     lastKnown = current

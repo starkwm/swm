@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import SwmCore
 
 public enum IPCCommand: Codable, Equatable, Sendable {
   public enum Config: Codable, Equatable, Sendable {

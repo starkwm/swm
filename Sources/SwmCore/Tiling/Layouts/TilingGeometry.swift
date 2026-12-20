@@ -1,16 +1,16 @@
 import CoreGraphics
 
-enum TilingLimits {
-  static let minimumWindowLength: CGFloat = 1
+package enum TilingLimits {
+  package static let minimumWindowLength: CGFloat = 1
 
-  static let ratioRange: ClosedRange<CGFloat> = 0.1...0.9
+  package static let ratioRange: ClosedRange<CGFloat> = 0.1...0.9
 
-  static func clampedRatio(_ ratio: CGFloat) -> CGFloat {
+  package static func clampedRatio(_ ratio: CGFloat) -> CGFloat {
     min(max(ratio, ratioRange.lowerBound), ratioRange.upperBound)
   }
 
   /// Moves a split so both sides get at least their minimum length, when both fit.
-  static func allocation(
+  package static func allocation(
     _ preferred: CGFloat,
     of available: CGFloat,
     firstMinimum: CGFloat,
@@ -22,20 +22,20 @@ enum TilingLimits {
 }
 
 extension CGSize {
-  var meetsTilingMinimum: Bool {
+  package var meetsTilingMinimum: Bool {
     width >= TilingLimits.minimumWindowLength && height >= TilingLimits.minimumWindowLength
   }
 }
 
 extension SpaceSettings {
-  var tilingGap: CGFloat { CGFloat(gap) }
+  package var tilingGap: CGFloat { CGFloat(gap) }
 
-  func usableTilingBounds(in bounds: CGRect) -> CGRect? {
+  package func usableTilingBounds(in bounds: CGRect) -> CGRect? {
     let usableBounds = tilingBounds(in: bounds)
     return usableBounds.size.meetsTilingMinimum ? usableBounds : nil
   }
 
-  func tilingBounds(in bounds: CGRect) -> CGRect {
+  package func tilingBounds(in bounds: CGRect) -> CGRect {
     let (top, bottom) = (CGFloat(padding.top), CGFloat(padding.bottom))
     let (left, right) = (CGFloat(padding.left), CGFloat(padding.right))
 

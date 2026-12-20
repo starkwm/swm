@@ -1,4 +1,5 @@
 import AppKit
+import SwmCore
 
 extension NSScreen {
   static var arrangedScreens: [NSScreen] {

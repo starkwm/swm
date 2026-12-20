@@ -1,7 +1,9 @@
 import CoreGraphics
 
-struct DwindleLayout {
-  func layout(
+package struct DwindleLayout {
+  package init() {}
+
+  package func layout(
     tree: TilingTree?,
     in bounds: CGRect,
     settings: SpaceSettings,
@@ -17,7 +19,7 @@ struct DwindleLayout {
     return framesByWindowID
   }
 
-  func resolvingSplitDirections(
+  package func resolvingSplitDirections(
     in tree: TilingTree?,
     bounds: CGRect,
     settings: SpaceSettings,
@@ -112,11 +114,11 @@ extension TilingSplitDirection {
 /// Divides a region between the two sides of a split. When window minimum sizes are
 /// known, the split moves so each side fits the windows it holds.
 private struct Splitter {
-  let gap: CGFloat
+  package let gap: CGFloat
 
-  let minimumSizes: [CGWindowID: CGSize]
+  package let minimumSizes: [CGWindowID: CGSize]
 
-  func split(
+  package func split(
     _ bounds: CGRect,
     _ first: TilingTree,
     _ second: TilingTree,

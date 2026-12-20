@@ -1,5 +1,6 @@
 import ArgumentParser
 import CoreGraphics
+import SwmCore
 import SwmLib
 
 struct WindowSelector: ParsableArguments {

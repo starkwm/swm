@@ -1,6 +1,6 @@
 import Testing
 
-@testable import SwmLib
+@testable import SwmCore
 
 @Suite("RuleDisplayTarget")
 struct RuleDisplayTargetTests {

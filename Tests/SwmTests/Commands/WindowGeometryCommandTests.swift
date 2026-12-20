@@ -1,3 +1,4 @@
+import SwmCore
 import Testing
 
 @testable import Swm

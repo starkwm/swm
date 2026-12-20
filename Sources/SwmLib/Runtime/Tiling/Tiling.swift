@@ -1,4 +1,5 @@
 import CoreGraphics
+import SwmCore
 
 @MainActor
 public final class Tiling {

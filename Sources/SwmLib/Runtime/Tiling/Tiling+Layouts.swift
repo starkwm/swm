@@ -1,4 +1,5 @@
 import CoreGraphics
+import SwmCore
 
 extension Tiling {
   @discardableResult

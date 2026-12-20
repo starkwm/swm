@@ -1,6 +1,6 @@
 import CoreGraphics
 
-enum WindowDisposition: Equatable {
+package enum WindowDisposition: Equatable {
   case tiled
 
   case floating(WindowExclusionReason)
@@ -9,7 +9,7 @@ enum WindowDisposition: Equatable {
 
   case pending
 
-  var state: String {
+  package var state: String {
     switch self {
     case .tiled: "tiled"
     case .floating: "floating"
@@ -18,7 +18,7 @@ enum WindowDisposition: Equatable {
     }
   }
 
-  var reason: WindowExclusionReason? {
+  package var reason: WindowExclusionReason? {
     switch self {
     case .floating(let reason), .excluded(let reason): reason
     case .tiled, .pending: nil
@@ -26,7 +26,7 @@ enum WindowDisposition: Equatable {
   }
 }
 
-enum WindowExclusionReason: String, Equatable {
+package enum WindowExclusionReason: String, Equatable {
   case manual
 
   case rule
@@ -48,35 +48,53 @@ enum WindowExclusionReason: String, Equatable {
   case minimized
 }
 
-struct TilingWindowSnapshot: Equatable {
-  let id: CGWindowID
+package struct TilingWindowSnapshot: Equatable {
+  package let id: CGWindowID
 
-  let displayID: String?
+  package let displayID: String?
 
-  let subrole: String?
+  package let subrole: String?
 
-  let isMinimized: Bool
+  package let isMinimized: Bool
 
-  let isMovable: Bool
+  package let isMovable: Bool
 
-  let isResizable: Bool
+  package let isResizable: Bool
 
-  var isDialog = false
+  package var isDialog = false
 
-  var hasUnavailableFacts = false
+  package var hasUnavailableFacts = false
 
-  var app: String? = nil
-  var title: String? = nil
-  var bundleID: String? = nil
+  package var app: String? = nil
+  package var title: String? = nil
+  package var bundleID: String? = nil
+
+  package init(
+    id: CGWindowID, displayID: String?, subrole: String?, isMinimized: Bool, isMovable: Bool,
+    isResizable: Bool, isDialog: Bool = false, hasUnavailableFacts: Bool = false,
+    app: String? = nil, title: String? = nil, bundleID: String? = nil
+  ) {
+    self.id = id
+    self.displayID = displayID
+    self.subrole = subrole
+    self.isMinimized = isMinimized
+    self.isMovable = isMovable
+    self.isResizable = isResizable
+    self.isDialog = isDialog
+    self.hasUnavailableFacts = hasUnavailableFacts
+    self.app = app
+    self.title = title
+    self.bundleID = bundleID
+  }
 }
 
-enum WindowEligibilityPolicy {
+package enum WindowEligibilityPolicy {
   /// Whether a standard window behaves like a dialog rather than a document window.
   ///
   /// Modal windows are dialogs. So are windows that can be closed but not made full
   /// screen, such as settings windows, open and save panels, and splash screens.
   /// Windows with neither button, such as borderless terminals, are not.
-  static func isDialog(
+  package static func isDialog(
     isModal: Bool,
     hasCloseButton: Bool,
     isFullscreenButtonEnabled: Bool
@@ -84,7 +102,7 @@ enum WindowEligibilityPolicy {
     isModal || (hasCloseButton && !isFullscreenButtonEnabled)
   }
 
-  static func disposition(
+  package static func disposition(
     for window: TilingWindowSnapshot,
     topology: SpaceTopology,
     allowsDialogTiling: Bool = false

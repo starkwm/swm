@@ -31,7 +31,7 @@ public struct WindowGrid: Codable, Equatable, Sendable {
     self.height = height
   }
 
-  func frame(in bounds: CGRect, settings: SpaceSettings) -> CGRect? {
+  package func frame(in bounds: CGRect, settings: SpaceSettings) -> CGRect? {
     guard bounds.isFiniteAndNonEmpty else { return nil }
 
     let bounds = settings.tilingBounds(in: bounds)
@@ -69,7 +69,7 @@ public struct WindowGrid: Codable, Equatable, Sendable {
 }
 
 extension WindowGrid {
-  init?(argument: String) {
+  package init?(argument: String) {
     let parts = argument.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
 
     guard

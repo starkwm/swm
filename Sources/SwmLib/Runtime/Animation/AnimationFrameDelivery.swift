@@ -1,4 +1,5 @@
 import AppKit
+import SwmCore
 
 @MainActor
 final class AnimationFrameDelivery {

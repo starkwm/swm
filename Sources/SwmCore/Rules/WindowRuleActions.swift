@@ -1,5 +1,5 @@
-struct WindowRuleActions: Equatable {
-  static func resolve(_ rules: [WindowRule], for window: some WindowRuleSubject) -> Self {
+package struct WindowRuleActions: Equatable {
+  package static func resolve(_ rules: [WindowRule], for window: some WindowRuleSubject) -> Self {
     var result = Self()
     for rule in rules where rule.matches(window) {
       if let manage = rule.manage { result.manage = manage }
@@ -16,19 +16,25 @@ struct WindowRuleActions: Equatable {
     return result
   }
 
-  var manage: Bool?
-  var placement = WindowRulePlacement()
+  package var manage: Bool?
+  package var placement = WindowRulePlacement()
 }
 
-struct WindowRulePlacement: Equatable {
-  var grid: WindowGrid?
-  var display: RuleDisplayTarget?
-  var space: Int?
+package struct WindowRulePlacement: Equatable {
+  package var grid: WindowGrid?
+  package var display: RuleDisplayTarget?
+  package var space: Int?
 
-  var isEmpty: Bool { grid == nil && display == nil && space == nil }
+  package init(grid: WindowGrid? = nil, display: RuleDisplayTarget? = nil, space: Int? = nil) {
+    self.grid = grid
+    self.display = display
+    self.space = space
+  }
+
+  package var isEmpty: Bool { grid == nil && display == nil && space == nil }
 }
 
-enum WindowRulePlacementResult {
+package enum WindowRulePlacementResult {
   case applied
   case deferred
   case failed

@@ -1,6 +1,6 @@
 import CoreGraphics
 
-indirect enum TilingTree: Equatable {
+package indirect enum TilingTree: Equatable {
   case leaf(CGWindowID)
 
   case branch(TilingTree, TilingTree, split: TilingSplit = .equal)
@@ -23,7 +23,7 @@ indirect enum TilingTree: Equatable {
     }
   }
 
-  var windowIDs: [CGWindowID] {
+  package var windowIDs: [CGWindowID] {
     switch self {
     case .leaf(let windowID):
       return [windowID]
@@ -32,7 +32,7 @@ indirect enum TilingTree: Equatable {
     }
   }
 
-  mutating func insert(
+  package mutating func insert(
     _ windowID: CGWindowID,
     beside focusedWindowID: CGWindowID?,
     ratio: CGFloat = TilingSplit.equal.ratio
@@ -49,7 +49,7 @@ indirect enum TilingTree: Equatable {
     }
   }
 
-  func removing(_ windowIDs: Set<CGWindowID>) -> TilingTree? {
+  package func removing(_ windowIDs: Set<CGWindowID>) -> TilingTree? {
     switch self {
     case .leaf(let windowID):
       return windowIDs.contains(windowID) ? nil : self
@@ -65,7 +65,7 @@ indirect enum TilingTree: Equatable {
     }
   }
 
-  mutating func swap(_ firstWindowID: CGWindowID, with secondWindowID: CGWindowID) -> Bool {
+  package mutating func swap(_ firstWindowID: CGWindowID, with secondWindowID: CGWindowID) -> Bool {
     let windowIDs = windowIDs
     guard firstWindowID != secondWindowID else { return windowIDs.contains(firstWindowID) }
     guard windowIDs.contains(firstWindowID), windowIDs.contains(secondWindowID) else {
@@ -77,7 +77,7 @@ indirect enum TilingTree: Equatable {
   }
 
   @discardableResult
-  mutating func changeSplitRatio(
+  package mutating func changeSplitRatio(
     _ change: LayoutRatioChange,
     containing windowID: CGWindowID,
     hiding hiddenWindowIDs: Set<CGWindowID> = []
@@ -92,7 +92,7 @@ indirect enum TilingTree: Equatable {
     }
   }
 
-  mutating func toggleSplitDirection(
+  package mutating func toggleSplitDirection(
     containing windowID: CGWindowID,
     hiding hiddenWindowIDs: Set<CGWindowID> = []
   ) -> Bool {
@@ -106,7 +106,7 @@ indirect enum TilingTree: Equatable {
     } ?? false
   }
 
-  mutating func swapSplit(
+  package mutating func swapSplit(
     containing windowID: CGWindowID,
     hiding hiddenWindowIDs: Set<CGWindowID> = []
   ) -> Bool {
@@ -117,7 +117,7 @@ indirect enum TilingTree: Equatable {
     } ?? false
   }
 
-  func clearingSplitDirections() -> TilingTree {
+  package func clearingSplitDirections() -> TilingTree {
     switch self {
     case .leaf:
       return self
@@ -131,7 +131,7 @@ indirect enum TilingTree: Equatable {
     }
   }
 
-  func settingSplitRatios(_ ratio: CGFloat) -> TilingTree {
+  package func settingSplitRatios(_ ratio: CGFloat) -> TilingTree {
     switch self {
     case .leaf:
       return self
@@ -203,15 +203,15 @@ indirect enum TilingTree: Equatable {
   }
 }
 
-struct TilingSplit: Equatable {
-  static let equal = TilingSplit(ratio: 0.5, direction: nil)
+package struct TilingSplit: Equatable {
+  package static let equal = TilingSplit(ratio: 0.5, direction: nil)
 
-  var ratio: CGFloat
+  package var ratio: CGFloat
 
-  var direction: TilingSplitDirection?
+  package var direction: TilingSplitDirection?
 }
 
-enum TilingSplitDirection: Equatable {
+package enum TilingSplitDirection: Equatable {
   case vertical
 
   case horizontal

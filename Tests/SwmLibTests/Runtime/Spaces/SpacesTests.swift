@@ -1,5 +1,6 @@
 import CoreGraphics
 import StarkSkyLight
+import SwmCore
 import Testing
 
 @testable import SwmLib

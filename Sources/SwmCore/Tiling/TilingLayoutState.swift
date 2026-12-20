@@ -1,23 +1,38 @@
 import CoreGraphics
 
-struct TilingLayoutState {
-  var selection: LayoutSelection
+package struct TilingLayoutState {
+  package var selection: LayoutSelection
 
-  var masterRatio: CGFloat
+  package var masterRatio: CGFloat
 
-  var masterPlacement: MasterPlacement
+  package var masterPlacement: MasterPlacement
 
-  var splitRatio: CGFloat
+  package var splitRatio: CGFloat
 
-  var preserveSplitDirections: Bool
+  package var preserveSplitDirections: Bool
 
-  var tree: TilingTree?
+  package var tree: TilingTree?
 
-  var omittedWindowIDs: Set<CGWindowID>
+  package var omittedWindowIDs: Set<CGWindowID>
 
-  var focusedWindowID: CGWindowID?
+  package var focusedWindowID: CGWindowID?
 
-  var settings: TilingLayoutSettings {
+  package init(
+    selection: LayoutSelection, masterRatio: CGFloat, masterPlacement: MasterPlacement,
+    splitRatio: CGFloat, preserveSplitDirections: Bool, tree: TilingTree? = nil,
+    omittedWindowIDs: Set<CGWindowID>, focusedWindowID: CGWindowID? = nil
+  ) {
+    self.selection = selection
+    self.masterRatio = masterRatio
+    self.masterPlacement = masterPlacement
+    self.splitRatio = splitRatio
+    self.preserveSplitDirections = preserveSplitDirections
+    self.tree = tree
+    self.omittedWindowIDs = omittedWindowIDs
+    self.focusedWindowID = focusedWindowID
+  }
+
+  package var settings: TilingLayoutSettings {
     TilingLayoutSettings(
       selection: selection,
       masterRatio: masterRatio,
@@ -27,19 +42,19 @@ struct TilingLayoutState {
     )
   }
 
-  mutating func setSplitRatio(_ ratio: CGFloat) {
+  package mutating func setSplitRatio(_ ratio: CGFloat) {
     splitRatio = ratio
     tree = tree?.settingSplitRatios(ratio)
   }
 
-  mutating func setPreserveSplitDirections(_ enabled: Bool) {
+  package mutating func setPreserveSplitDirections(_ enabled: Bool) {
     preserveSplitDirections = enabled
     if !enabled {
       tree = tree?.clearingSplitDirections()
     }
   }
 
-  mutating func restore(_ settings: TilingLayoutSettings) {
+  package mutating func restore(_ settings: TilingLayoutSettings) {
     selection = settings.selection
     masterRatio = settings.masterRatio
     masterPlacement = settings.masterPlacement
@@ -52,17 +67,10 @@ struct TilingLayoutState {
   }
 }
 
-struct TilingLayoutSettings: Equatable {
-  let selection: LayoutSelection
-  let masterRatio: CGFloat
-  let masterPlacement: MasterPlacement
-  let splitRatio: CGFloat
-  let preserveSplitDirections: Bool
-}
-
-struct TilingSettingsSnapshot: Equatable {
-  let animationDuration: Double
-  let animationEasing: AnimationEasing
-  let defaults: TilingLayoutSettings
-  let byLayoutID: [TilingLayoutID: TilingLayoutSettings]
+package struct TilingLayoutSettings: Equatable {
+  package let selection: LayoutSelection
+  package let masterRatio: CGFloat
+  package let masterPlacement: MasterPlacement
+  package let splitRatio: CGFloat
+  package let preserveSplitDirections: Bool
 }

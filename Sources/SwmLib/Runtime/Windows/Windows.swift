@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import Foundation
+import SwmCore
 
 @MainActor
 public final class Windows {

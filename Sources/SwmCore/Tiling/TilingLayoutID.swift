@@ -1,9 +1,14 @@
-struct TilingLayoutID: Hashable, Comparable {
-  let spaceID: UInt64
+package struct TilingLayoutID: Hashable, Comparable {
+  package let spaceID: UInt64
 
-  let displayID: String
+  package let displayID: String
 
-  static func < (lhs: Self, rhs: Self) -> Bool {
+  package init(spaceID: UInt64, displayID: String) {
+    self.spaceID = spaceID
+    self.displayID = displayID
+  }
+
+  package static func < (lhs: Self, rhs: Self) -> Bool {
     (lhs.spaceID, lhs.displayID) < (rhs.spaceID, rhs.displayID)
   }
 }

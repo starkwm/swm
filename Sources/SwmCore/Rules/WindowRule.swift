@@ -1,11 +1,13 @@
 import Foundation
 
-struct WindowRule: Encodable {
-  static let keys = ["label", "app", "title", "bundle-id", "manage", "grid", "display", "space"]
+package struct WindowRule: Encodable {
+  package static let keys = [
+    "label", "app", "title", "bundle-id", "manage", "grid", "display", "space",
+  ]
 
-  static let invertibleKeys: Set = ["app", "title", "bundle-id"]
+  package static let invertibleKeys: Set = ["app", "title", "bundle-id"]
 
-  static func parse(arguments: [String]) throws -> WindowRule {
+  package static func parse(arguments: [String]) throws -> WindowRule {
     var values = [String: String]()
     for argument in arguments {
       guard let item = KeyValueArgument(argument) else {
@@ -45,11 +47,11 @@ struct WindowRule: Encodable {
     return nil
   }
 
-  let label: String?
-  let manage: Bool?
-  let grid: WindowGrid?
-  let display: RuleDisplayTarget?
-  let space: Int?
+  package let label: String?
+  package let manage: Bool?
+  package let grid: WindowGrid?
+  package let display: RuleDisplayTarget?
+  package let space: Int?
   private let values: [String: String]
   private let bundleID: String?
   private let bundleIDInverted: Bool
@@ -94,15 +96,15 @@ struct WindowRule: Encodable {
     }
   }
 
-  var filtersTitle: Bool { title != nil }
+  package var filtersTitle: Bool { title != nil }
 
-  func matches(_ window: some WindowRuleSubject) -> Bool {
+  package func matches(_ window: some WindowRuleSubject) -> Bool {
     matches(bundleID, exactly: window.bundleID, inverted: bundleIDInverted)
       && app?.matches(window.app) != false
       && title?.matches(window.title) != false
   }
 
-  func encode(to encoder: Encoder) throws {
+  package func encode(to encoder: Encoder) throws {
     var container = encoder.singleValueContainer()
     try container.encode(values)
   }
@@ -114,7 +116,7 @@ struct WindowRule: Encodable {
   }
 }
 
-protocol WindowRuleSubject {
+package protocol WindowRuleSubject {
   var app: String? { get }
   var title: String? { get }
   var bundleID: String? { get }
@@ -122,8 +124,14 @@ protocol WindowRuleSubject {
 
 extension TilingWindowSnapshot: WindowRuleSubject {}
 
-struct WindowRuleIdentity: WindowRuleSubject {
-  let app: String?
-  let title: String?
-  let bundleID: String?
+package struct WindowRuleIdentity: WindowRuleSubject {
+  package let app: String?
+  package let title: String?
+  package let bundleID: String?
+
+  package init(app: String?, title: String?, bundleID: String?) {
+    self.app = app
+    self.title = title
+    self.bundleID = bundleID
+  }
 }

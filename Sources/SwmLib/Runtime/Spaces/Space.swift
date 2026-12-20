@@ -1,3 +1,5 @@
+import SwmCore
+
 struct Space: Sendable, CustomStringConvertible {
   let id: UInt64
 

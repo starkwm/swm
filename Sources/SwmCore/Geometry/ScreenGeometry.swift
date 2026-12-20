@@ -1,7 +1,7 @@
 import CoreGraphics
 
-enum ScreenGeometry {
-  static func accessibilityFrame(_ frame: CGRect, primaryFrame: CGRect) -> CGRect {
+package enum ScreenGeometry {
+  package static func accessibilityFrame(_ frame: CGRect, primaryFrame: CGRect) -> CGRect {
     CGRect(
       x: frame.origin.x,
       y: primaryFrame.maxY - frame.maxY,
@@ -10,7 +10,7 @@ enum ScreenGeometry {
     )
   }
 
-  static func visibleFrame(
+  package static func visibleFrame(
     _ visibleFrame: CGRect,
     in frame: CGRect,
     hiddenDockEdge: DockEdge?

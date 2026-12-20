@@ -1,3 +1,5 @@
+import SwmCore
+
 @MainActor
 struct ConfigCommandHandler {
   private let windows: Windows

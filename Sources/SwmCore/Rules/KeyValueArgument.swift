@@ -1,13 +1,13 @@
-struct KeyValueArgument {
-  let key: String
+package struct KeyValueArgument {
+  package let key: String
 
-  let value: String
+  package let value: String
 
-  let inverted: Bool
+  package let inverted: Bool
 
-  var rawKey: String { inverted ? key + "!" : key }
+  package var rawKey: String { inverted ? key + "!" : key }
 
-  init?(_ argument: String) {
+  package init?(_ argument: String) {
     guard let separator = argument.firstIndex(of: "=") else { return nil }
     let rawKey = argument[..<separator]
     inverted = rawKey.hasSuffix("!")
