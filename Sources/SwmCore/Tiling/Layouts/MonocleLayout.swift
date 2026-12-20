@@ -1,7 +1,9 @@
 import CoreGraphics
 
-struct MonocleLayout {
-  func layout(
+package struct MonocleLayout {
+  package init() {}
+
+  package func layout(
     windowIDs: [CGWindowID],
     in bounds: CGRect,
     settings: SpaceSettings

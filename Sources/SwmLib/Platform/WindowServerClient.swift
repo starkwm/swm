@@ -5,6 +5,7 @@ import Carbon
 import CoreGraphics
 import Darwin
 import StarkSkyLight
+import SwmCore
 
 final class WindowServerClient {
   static let shared = WindowServerClient()
@@ -139,10 +140,10 @@ final class WindowServerClient {
   }
 
   @MainActor
-  func spaceType(for spaceID: UInt64) -> SpaceType {
+  func spaceType(for spaceID: UInt64) -> SwmCore.SpaceType {
     guard spaceID != 0 else { return .unknown }
     return querySpaces(default: .unknown) {
-      SpaceType(try $0.spaceType(for: .init(rawValue: spaceID)))
+      SwmCore.SpaceType(try $0.spaceType(for: .init(rawValue: spaceID)))
     }
   }
 

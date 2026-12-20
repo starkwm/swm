@@ -1,4 +1,5 @@
 import AppKit
+import SwmCore
 
 extension WindowCommandHandler {
   func move(

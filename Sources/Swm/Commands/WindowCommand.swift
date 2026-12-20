@@ -1,4 +1,5 @@
 import ArgumentParser
+import SwmCore
 import SwmLib
 
 struct WindowCommand: ParsableCommand {

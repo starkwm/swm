@@ -1,4 +1,4 @@
-enum SpaceType: String {
+package enum SpaceType: String {
   case normal
 
   case fullscreen

@@ -1,5 +1,6 @@
 import Foundation
 import StarkSkyLight
+import SwmCore
 import Testing
 
 @testable import SwmLib
@@ -21,7 +22,7 @@ struct SpaceSerializerTests {
     fullscreen: Bool
   ) throws {
     let snapshot = QuerySnapshot(windows: Windows(workspace: Workspace(), focusedWindowID: nil))
-    snapshot.spaces = [Space(id: 42, type: SwmLib.SpaceType(type))]
+    snapshot.spaces = [Space(id: 42, type: SwmCore.SpaceType(type))]
     snapshot.displaySpaces = [:]
     snapshot.arrangedScreens = []
     snapshot.windows = []

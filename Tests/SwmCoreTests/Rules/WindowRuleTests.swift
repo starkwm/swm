@@ -1,7 +1,7 @@
 import CoreGraphics
 import Testing
 
-@testable import SwmLib
+@testable import SwmCore
 
 @MainActor
 @Suite("WindowRule")
@@ -50,7 +50,7 @@ struct WindowRuleTests {
     arguments: ["title=^$", "title!=^Secret$"])
   func matchesDistinguishesUnavailableAndEmptyTitles(filter: String) throws {
     let rule = try WindowRule.parse(arguments: [filter, "manage=off"])
-    #expect(!rule.matches(Window(id: 1).ruleIdentity))
+    #expect(!rule.matches(WindowRuleIdentity(app: nil, title: nil, bundleID: nil)))
     var untitled = window(id: 1)
     untitled.title = ""
     #expect(rule.matches(untitled))

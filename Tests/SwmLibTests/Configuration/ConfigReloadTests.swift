@@ -1,4 +1,5 @@
 import Foundation
+import SwmCore
 import Testing
 
 @testable import SwmLib

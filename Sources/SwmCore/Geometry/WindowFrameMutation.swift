@@ -1,7 +1,7 @@
 import CoreGraphics
 
-enum WindowFrameMutation {
-  static func apply(
+package enum WindowFrameMutation {
+  package static func apply(
     from currentFrame: CGRect,
     to targetFrame: CGRect,
     moveBeforeResizeWhenGrowing: Bool = false,
@@ -33,7 +33,7 @@ enum WindowFrameMutation {
   }
 }
 
-enum WindowFrameMutationResult: Equatable {
+package enum WindowFrameMutationResult: Equatable {
   case success
 
   case resizeFailed

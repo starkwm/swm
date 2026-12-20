@@ -1,4 +1,5 @@
 import AppKit
+import SwmCore
 
 struct WindowSerializer: Encodable, Equatable {
   enum CodingKeys: String, CodingKey {

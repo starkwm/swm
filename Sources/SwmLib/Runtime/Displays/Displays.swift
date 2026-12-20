@@ -1,4 +1,5 @@
 import CoreGraphics
+import SwmCore
 
 private func displayReconfigurationCallback(
   displayID: CGDirectDisplayID,

@@ -1,4 +1,5 @@
 import CoreGraphics
+import SwmCore
 
 public enum DisplayTarget: Codable, Equatable, Sendable {
   case cyclic(CyclicTarget)

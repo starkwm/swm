@@ -1,6 +1,6 @@
 import CoreGraphics
 
-@testable import SwmLib
+@testable import SwmCore
 
 func tilingTree(_ windowIDs: [CGWindowID]) -> TilingTree? {
   guard let firstWindowID = windowIDs.first, firstWindowID != 0 else { return nil }

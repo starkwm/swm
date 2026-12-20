@@ -1,4 +1,5 @@
 import ArgumentParser
+import SwmCore
 import Testing
 
 @testable import Swm

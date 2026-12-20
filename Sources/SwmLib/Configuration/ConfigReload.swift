@@ -1,4 +1,5 @@
 import Foundation
+import SwmCore
 
 @MainActor
 final class ConfigReload {

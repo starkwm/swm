@@ -1,6 +1,7 @@
 import ArgumentParser
 import CoreGraphics
 import Foundation
+import SwmCore
 import SwmLib
 
 struct SettingChange<Value: LosslessStringConvertible & Comparable & SignedNumeric>: Equatable,

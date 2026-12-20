@@ -1,11 +1,17 @@
 import CoreGraphics
 
-struct WindowDisplayTransfer: Equatable {
-  let windowFrame: CGRect
-  let sourceFrame: CGRect
-  let targetFrame: CGRect
+package struct WindowDisplayTransfer: Equatable {
+  package let windowFrame: CGRect
+  package let sourceFrame: CGRect
+  package let targetFrame: CGRect
 
-  func targetWindowFrame() -> CGRect {
+  package init(windowFrame: CGRect, sourceFrame: CGRect, targetFrame: CGRect) {
+    self.windowFrame = windowFrame
+    self.sourceFrame = sourceFrame
+    self.targetFrame = targetFrame
+  }
+
+  package func targetWindowFrame() -> CGRect {
     let width = min(windowFrame.width, targetFrame.width)
     let height = min(windowFrame.height, targetFrame.height)
     let xProgress = progress(

@@ -1,26 +1,38 @@
-struct SpaceSettings: Equatable {
-  static let defaults = SpaceSettings(
+package struct SpaceSettings: Equatable {
+  package static let defaults = SpaceSettings(
     padding: .zero,
     gap: 0
   )
 
-  var padding: SpacePadding
+  package var padding: SpacePadding
 
-  var gap: Int
+  package var gap: Int
+
+  package init(padding: SpacePadding, gap: Int) {
+    self.padding = padding
+    self.gap = gap
+  }
 }
 
-struct SpacePadding: Equatable {
-  static let zero = SpacePadding(top: 0, bottom: 0, left: 0, right: 0)
+package struct SpacePadding: Equatable {
+  package static let zero = SpacePadding(top: 0, bottom: 0, left: 0, right: 0)
 
-  var top: Int
+  package var top: Int
 
-  var bottom: Int
+  package var bottom: Int
 
-  var left: Int
+  package var left: Int
 
-  var right: Int
+  package var right: Int
 
-  func clamped() -> SpacePadding {
+  package init(top: Int, bottom: Int, left: Int, right: Int) {
+    self.top = top
+    self.bottom = bottom
+    self.left = left
+    self.right = right
+  }
+
+  package func clamped() -> SpacePadding {
     SpacePadding(
       top: max(0, top),
       bottom: max(0, bottom),
@@ -30,7 +42,12 @@ struct SpacePadding: Equatable {
   }
 }
 
-struct SpaceSettingsSnapshot: Equatable {
-  let defaults: SpaceSettings
-  let bySpaceID: [UInt64: SpaceSettings]
+package struct SpaceSettingsSnapshot: Equatable {
+  package let defaults: SpaceSettings
+  package let bySpaceID: [UInt64: SpaceSettings]
+
+  package init(defaults: SpaceSettings, bySpaceID: [UInt64: SpaceSettings]) {
+    self.defaults = defaults
+    self.bySpaceID = bySpaceID
+  }
 }

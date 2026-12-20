@@ -1,3 +1,5 @@
+import SwmCore
+
 @MainActor
 struct RuleCommandHandler {
   let tiling: Tiling

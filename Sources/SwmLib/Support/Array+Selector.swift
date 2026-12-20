@@ -1,3 +1,5 @@
+import SwmCore
+
 extension Array where Element == WindowRule {
   private func index(selector: String) -> Int? {
     if let number = Int(selector) {

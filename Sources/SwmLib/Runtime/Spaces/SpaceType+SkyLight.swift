@@ -1,6 +1,7 @@
 import StarkSkyLight
+import SwmCore
 
-extension SpaceType {
+extension SwmCore.SpaceType {
   init(_ type: StarkSkyLight.SpaceType) {
     switch type {
     case .desktop: self = .normal

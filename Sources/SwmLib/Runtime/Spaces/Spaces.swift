@@ -1,6 +1,7 @@
 import AppKit
 import CoreGraphics
 import StarkSkyLight
+import SwmCore
 
 @MainActor
 public final class Spaces {
@@ -10,7 +11,7 @@ public final class Spaces {
     var seen = Set<UInt64>()
     return (snapshot?.displays ?? []).flatMap(\.spaces).compactMap { space in
       guard seen.insert(space.id.rawValue).inserted else { return nil }
-      return Space(id: space.id.rawValue, type: SpaceType(space.type))
+      return Space(id: space.id.rawValue, type: SwmCore.SpaceType(space.type))
     }
   }
 
@@ -101,7 +102,7 @@ public final class Spaces {
           spacesByID[space.id.rawValue] = SpaceTopologyDescriptor(
             id: space.id.rawValue,
             displayID: display.id.rawValue,
-            type: SpaceType(space.type)
+            type: SwmCore.SpaceType(space.type)
           )
         }
       }

@@ -1,17 +1,29 @@
 import CoreGraphics
 
-struct SpaceTopology: Equatable {
-  let spacesByID: [UInt64: SpaceTopologyDescriptor]
+package struct SpaceTopology: Equatable {
+  package let spacesByID: [UInt64: SpaceTopologyDescriptor]
 
-  let visibleSpaceIDByDisplayID: [String: UInt64]
+  package let visibleSpaceIDByDisplayID: [String: UInt64]
 
-  let spaceIDsByWindowID: [CGWindowID: Set<UInt64>]
+  package let spaceIDsByWindowID: [CGWindowID: Set<UInt64>]
 
-  let displaysByID: [String: SpaceTopologyDisplay]
+  package let displaysByID: [String: SpaceTopologyDisplay]
 
-  var activeSpaceID: UInt64? = nil
+  package var activeSpaceID: UInt64? = nil
 
-  var layoutIDs: Set<TilingLayoutID> {
+  package init(
+    spacesByID: [UInt64: SpaceTopologyDescriptor], visibleSpaceIDByDisplayID: [String: UInt64],
+    spaceIDsByWindowID: [CGWindowID: Set<UInt64>], displaysByID: [String: SpaceTopologyDisplay],
+    activeSpaceID: UInt64? = nil
+  ) {
+    self.spacesByID = spacesByID
+    self.visibleSpaceIDByDisplayID = visibleSpaceIDByDisplayID
+    self.spaceIDsByWindowID = spaceIDsByWindowID
+    self.displaysByID = displaysByID
+    self.activeSpaceID = activeSpaceID
+  }
+
+  package var layoutIDs: Set<TilingLayoutID> {
     Set(
       spacesByID.values
         .filter { $0.type == .normal }
@@ -19,7 +31,7 @@ struct SpaceTopology: Equatable {
     )
   }
 
-  var visibleLayoutIDs: Set<TilingLayoutID> {
+  package var visibleLayoutIDs: Set<TilingLayoutID> {
     Set(
       visibleSpaceIDByDisplayID.flatMap { displayID, spaceID in
         guard spacesByID[spaceID]?.type == .normal else { return [TilingLayoutID]() }
@@ -33,11 +45,11 @@ struct SpaceTopology: Equatable {
       .union(visibleSpaceIDByDisplayID.keys)
   }
 
-  func normalSpaceIDs(for windowID: CGWindowID) -> Set<UInt64> {
+  package func normalSpaceIDs(for windowID: CGWindowID) -> Set<UInt64> {
     Set((spaceIDsByWindowID[windowID] ?? []).filter { spacesByID[$0]?.type == .normal })
   }
 
-  func layoutID(for windowID: CGWindowID, on displayID: String?) -> TilingLayoutID? {
+  package func layoutID(for windowID: CGWindowID, on displayID: String?) -> TilingLayoutID? {
     guard let displayID, displaysByID[displayID] != nil else { return nil }
     let normalSpaceIDs = normalSpaceIDs(for: windowID)
     guard normalSpaceIDs.count == 1, let spaceID = normalSpaceIDs.first else { return nil }
@@ -58,14 +70,24 @@ struct SpaceTopology: Equatable {
   }
 }
 
-struct SpaceTopologyDescriptor: Equatable {
-  let id: UInt64
+package struct SpaceTopologyDescriptor: Equatable {
+  package let id: UInt64
 
-  let displayID: String
+  package let displayID: String
 
-  let type: SpaceType
+  package let type: SpaceType
+
+  package init(id: UInt64, displayID: String, type: SpaceType) {
+    self.id = id
+    self.displayID = displayID
+    self.type = type
+  }
 }
 
-struct SpaceTopologyDisplay: Equatable {
-  let visibleFrame: CGRect
+package struct SpaceTopologyDisplay: Equatable {
+  package let visibleFrame: CGRect
+
+  package init(visibleFrame: CGRect) {
+    self.visibleFrame = visibleFrame
+  }
 }

@@ -1,10 +1,10 @@
 import Foundation
 
-enum RuleDisplayTarget: Equatable {
+package enum RuleDisplayTarget: Equatable {
   case index(Int)
   case uuid(UUID)
 
-  init?(argument: String) {
+  package init?(argument: String) {
     if let index = Int(oneBasedIndex: argument) {
       self = .index(index)
     } else if let uuid = UUID(uuidString: argument) {
@@ -14,7 +14,7 @@ enum RuleDisplayTarget: Equatable {
     }
   }
 
-  func resolve(in displayIDs: [String]) -> String? {
+  package func resolve(in displayIDs: [String]) -> String? {
     switch self {
     case .index(let index):
       return displayIDs.element(atOneBasedIndex: index)

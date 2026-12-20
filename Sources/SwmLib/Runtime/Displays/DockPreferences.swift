@@ -1,10 +1,5 @@
 import CoreFoundation
-
-enum DockEdge: String {
-  case bottom
-  case left
-  case right
-}
+import SwmCore
 
 enum DockPreferences {
   static func hiddenDockEdge() -> DockEdge? {

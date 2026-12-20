@@ -1,7 +1,9 @@
 import CoreGraphics
 
-struct MasterLayout {
-  func layout(
+package struct MasterLayout {
+  package init() {}
+
+  package func layout(
     windowIDs: [CGWindowID],
     in bounds: CGRect,
     settings: SpaceSettings,

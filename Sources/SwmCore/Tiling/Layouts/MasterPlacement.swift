@@ -7,7 +7,7 @@ public enum MasterPlacement: String, Equatable, CaseIterable, Codable, Sendable 
 
   case bottom
 
-  func cycled(in direction: CycleDirection) -> MasterPlacement {
+  package func cycled(in direction: CycleDirection) -> MasterPlacement {
     switch (self, direction) {
     case (.left, .next), (.right, .prev):
       return .top

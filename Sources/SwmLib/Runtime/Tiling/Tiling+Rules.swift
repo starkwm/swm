@@ -1,4 +1,5 @@
 import CoreGraphics
+import SwmCore
 
 extension Tiling {
   func addRule(_ rule: WindowRule) throws {
