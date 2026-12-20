@@ -60,6 +60,14 @@ final class LivePlatform: WindowPlatform, SpacePlatform {
       .move(windowID, toSpace: index)
   }
 
+  func onScreenWindowIDs() -> [CGWindowID] {
+    WindowServerClient.shared.onScreenWindowIDs()
+  }
+
+  func focusFrontmostWindow(at point: CGPoint) -> Bool {
+    WindowServerClient.shared.focusFrontmostWindow(at: point)
+  }
+
   /// The tracked window under `point`, for telling which window a drag started on.
   func trackedWindowID(at point: CGPoint) -> CGWindowID? {
     guard let id = WindowServerClient.shared.frontmostWindowID(at: point),
@@ -80,6 +88,10 @@ final class LivePlatform: WindowPlatform, SpacePlatform {
 
   func displayIDs() -> [String] {
     NSScreen.arrangedScreens.map(\.uuid)
+  }
+
+  func spaceSnapshot() -> SpaceSnapshot? {
+    WindowServerClient.shared.spaceSnapshotIfAvailable()
   }
 
   func topology(for windowIDs: [CGWindowID]) -> SpaceTopology? {

@@ -14,7 +14,7 @@ final class QuerySnapshot {
   }
 
   lazy var focusedWindowID = focusProvider()
-  lazy var spaceSnapshot = WindowServerClient.shared.spaceSnapshotIfAvailable()
+  lazy var spaceSnapshot = tiling?.platform.spaces.spaceSnapshot()
   lazy var activeSpaceID = spaceSnapshot?.activeSpaceID?.rawValue
   lazy var arrangedScreens = NSScreen.arrangedScreens
   lazy var screens = NSScreen.screens
@@ -48,7 +48,7 @@ final class QuerySnapshot {
 
   lazy var spaceIDsByWindowID: [CGWindowID: [UInt64]] = Dictionary(
     uniqueKeysWithValues: windows.map { window in
-      (window.id, WindowServerClient.shared.spaceIDs(containing: window.id))
+      (window.id, tiling?.platform.spaces.spaceIDs(containing: window.id) ?? [])
     }
   )
 

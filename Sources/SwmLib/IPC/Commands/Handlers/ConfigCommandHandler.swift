@@ -9,13 +9,11 @@ struct ConfigCommandHandler {
   init(
     windows: Windows,
     tiling: Tiling,
-    spaceIDProvider: @escaping () -> [UInt64] = {
-      WindowServerClient.shared.allSpaceIDs()
-    }
+    spaceIDProvider: (() -> [UInt64])? = nil
   ) {
     self.windows = windows
     self.tiling = tiling
-    self.spaceIDProvider = spaceIDProvider
+    self.spaceIDProvider = spaceIDProvider ?? { tiling.platform.spaces.allSpaceIDs() }
   }
 
   func dispatch(id: String, command: IPCCommand.Config) -> IPCResponse {
