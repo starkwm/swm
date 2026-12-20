@@ -46,15 +46,19 @@ private func accessibilityObserverCallback(
     }
     MainActor.assumeIsolated { application.events.post(event) }
   } else {
-    let observation = Unmanaged<WindowObservationContext>.fromOpaque(context).takeUnretainedValue()
+    let token = UInt(bitPattern: context)
     if let windowEvent = observedWindowEvents[notification] {
       MainActor.assumeIsolated {
-        guard let window = observation.window() else { return }
+        guard let observation = WindowObservationContext.registered(token: token),
+          let window = observation.window()
+        else { return }
         observation.post(.window(windowEvent(window)))
       }
     } else if let windowEvent = windowIDEvents[notification] {
       guard let windowID = AccessibilityClient.shared.optionalWindowID(for: element) else { return }
-      MainActor.assumeIsolated { observation.post(.window(windowEvent(windowID))) }
+      MainActor.assumeIsolated {
+        WindowObservationContext.registered(token: token)?.post(.window(windowEvent(windowID)))
+      }
     }
   }
 }
