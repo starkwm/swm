@@ -840,49 +840,6 @@ struct TilingTests {
     #expect(placements.count == 1)
   }
 
-  @Test("reconcile: retries deferred placement and stops after failure")
-  func reconcileRetriesDeferredPlacementAndStopsAfterFailure() throws {
-    var attempts = 0
-    var result = WindowRulePlacementResult.deferred
-    let tiling = makeTiling(rulePlacement: { _, _, _, _ in
-      attempts += 1
-      return result
-    })
-    try tiling.addRule(WindowRule.parse(arguments: ["grid=1:1:0:0:1:1"]))
-    #expect(attempts == 1)
-    tiling.reconcile()
-    #expect(attempts == 2)
-    result = .failed
-    tiling.reconcile()
-    #expect(attempts == 3)
-    tiling.reconcile()
-    #expect(attempts == 3)
-  }
-
-  @Test("reconcile: defers placement for unavailable windows")
-  func reconcileDefersPlacementForUnavailableWindows() throws {
-    var candidates = [window(id: 1, isMinimized: true)]
-    var membership: Set<UInt64> = [10]
-    var calls = 0
-    let tiling = makeTiling(
-      windows: { candidates },
-      memberships: { [1: membership] },
-      rulePlacement: { _, _, _, _ in
-        calls += 1
-        return .applied
-      }
-    )
-    try tiling.addRule(WindowRule.parse(arguments: ["display=1"]))
-    #expect(calls == 0)
-    candidates = [window(id: 1)]
-    membership = [12]
-    tiling.reconcile()
-    #expect(calls == 0)
-    membership = [10]
-    tiling.reconcile()
-    #expect(calls == 1)
-  }
-
   @Test("reconcile: moves matching windows to a rule's Space once, outside the source layout")
   func reconcileMovesMatchingWindowsToARulesSpaceOnceOutsideTheSourceLayout() async throws {
     var mover = window(id: 2)

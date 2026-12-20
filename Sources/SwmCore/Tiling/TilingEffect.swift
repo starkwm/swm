@@ -12,6 +12,21 @@ package enum TilingEffect: Equatable {
 
   case cancelAllAnimations
 
+  /// Settles a window's pending frame writes before something moves it directly.
+  case prepareForSynchronousMutation(CGWindowID)
+
+  /// Applies a rule's grid or display placement, then reports the result to
+  /// `TilingModel.finishRulePlacement(_:for:result:)`.
+  case placeWindow(
+    WindowRulePlacement,
+    CGWindowID,
+    destination: TilingLayoutID,
+    settings: SpaceSettings
+  )
+
+  /// Moves a window to the Space at a one-based index, then reconciles.
+  case moveToSpace(CGWindowID, index: Int)
+
   /// Reads the windows and Spaces again and reconciles before the next effect.
   case reconcile
 
