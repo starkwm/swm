@@ -30,8 +30,12 @@ package enum TilingEffect: Equatable {
   /// Moves a window to the Space at a one-based index, then reconciles.
   case moveToSpace(CGWindowID, index: Int)
 
-  /// Reads the windows and Spaces again and reconciles before the next effect.
-  case reconcile
+  /// Reads the windows and Spaces and answers with a `.snapshot` input. `ruleTargets` asks for
+  /// the Space and display lists that rules with those targets read.
+  case readSnapshot(ruleTargets: Bool)
+
+  /// A reconcile finished against a snapshot of these windows.
+  case reconciled(liveWindowIDs: Set<CGWindowID>)
 
   /// Reconciles and reflows on the next run-loop turn, coalescing repeated requests.
   case scheduleReconcile

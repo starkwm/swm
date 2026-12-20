@@ -78,14 +78,14 @@ struct ConfigCommandHandler {
       guard let selection else {
         return .success(id: id, message: tiling.defaultState.selection.rawValue)
       }
-      tiling.setLayoutForSpaces(selection)
+      tiling.send(.setLayout(selection, spaceID: nil))
       return .success(id: id, message: selection.rawValue)
     }
 
     guard let selection else {
       return .success(id: id, message: try layoutState(for: spaceID).selection.rawValue)
     }
-    guard tiling.setLayout(selection, for: spaceID) else {
+    guard tiling.send(.setLayout(selection, spaceID: spaceID)) == .done else {
       throw IPCCommandError.invalidRequest("automatic tiling unavailable for selected space")
     }
     return .success(id: id, message: selection.rawValue)
@@ -112,18 +112,18 @@ struct ConfigCommandHandler {
       return .success(id: id, message: String(Double(current)))
     }
     if let spaceID {
-      let updated =
+      let result =
         switch setting {
-        case .master: tiling.changeMasterRatio(change, for: spaceID)
-        case .split: tiling.changeSplitRatio(change, for: spaceID)
+        case .master: tiling.send(.changeMasterRatio(change, spaceID: spaceID))
+        case .split: tiling.send(.changeSplitRatio(change, spaceID: spaceID))
         }
-      guard updated else {
+      guard result == .done else {
         throw IPCCommandError.invalidRequest("automatic tiling unavailable for selected space")
       }
     } else {
       switch setting {
-      case .master: tiling.changeMasterRatioForAllSpaces(change)
-      case .split: tiling.changeSplitRatioForAllSpaces(change)
+      case .master: tiling.send(.changeMasterRatio(change, spaceID: nil))
+      case .split: tiling.send(.changeSplitRatio(change, spaceID: nil))
       }
     }
     return .acknowledged(id: id)
@@ -143,7 +143,7 @@ struct ConfigCommandHandler {
         case .set(let placement): placement
         case .cycle(let direction): tiling.defaultState.masterPlacement.cycled(in: direction)
         }
-      tiling.setMasterPlacementForAllSpaces(placement)
+      tiling.send(.setMasterPlacement(placement, spaceID: nil))
       return .success(id: id, message: placement.rawValue)
     }
 
@@ -153,10 +153,16 @@ struct ConfigCommandHandler {
     let placement: MasterPlacement?
     switch change {
     case .set(let selectedPlacement):
-      placement =
-        tiling.setMasterPlacement(selectedPlacement, for: spaceID) ? selectedPlacement : nil
+      let result = tiling.send(.setMasterPlacement(selectedPlacement, spaceID: spaceID))
+      placement = result == .done ? selectedPlacement : nil
     case .cycle(let direction):
-      placement = tiling.cycleMasterPlacement(direction, for: spaceID)
+      if case .masterPlacement(let cycled) = tiling.send(
+        .cycleMasterPlacement(direction, spaceID: spaceID))
+      {
+        placement = cycled
+      } else {
+        placement = nil
+      }
     }
     guard let placement else {
       throw IPCCommandError.invalidRequest("automatic tiling unavailable for selected space")
@@ -173,7 +179,7 @@ struct ConfigCommandHandler {
       guard let enabled else {
         return .success(id: id, message: tiling.defaultState.preserveSplitDirections ? "on" : "off")
       }
-      tiling.setSplitDirectionPreservationForAllSpaces(enabled)
+      tiling.send(.setSplitDirectionPreservation(enabled, spaceID: nil))
       return .success(id: id, message: enabled ? "on" : "off")
     }
 
@@ -181,7 +187,7 @@ struct ConfigCommandHandler {
       let state = try layoutState(for: spaceID)
       return .success(id: id, message: state.preserveSplitDirections ? "on" : "off")
     }
-    guard tiling.setSplitDirectionPreservation(enabled, for: spaceID) else {
+    guard tiling.send(.setSplitDirectionPreservation(enabled, spaceID: spaceID)) == .done else {
       throw IPCCommandError.invalidRequest("automatic tiling unavailable for selected space")
     }
     return .success(id: id, message: enabled ? "on" : "off")
@@ -198,10 +204,7 @@ struct ConfigCommandHandler {
       }
       let gap = try change.applying(
         to: tiling.model.spaceSettings.defaults.gap, context: "config gap")
-      tiling.model.spaceSettings.updateAll { settings in
-        settings.gap = max(0, gap)
-      }
-      tiling.reflowVisibleSpaces()
+      tiling.send(.setGap(gap, spaceID: nil))
       return .acknowledged(id: id)
     }
 
@@ -211,8 +214,7 @@ struct ConfigCommandHandler {
     }
     let gap = try change.applying(
       to: tiling.model.spaceSettings.settings(for: spaceID).gap, context: "space gap")
-    tiling.model.spaceSettings.setGap(gap, for: spaceID)
-    tiling.reflow(spaceID: spaceID)
+    tiling.send(.setGap(gap, spaceID: spaceID))
     return .acknowledged(id: id)
   }
 
@@ -230,12 +232,7 @@ struct ConfigCommandHandler {
         to: tiling.model.spaceSettings.defaults.padding,
         context: "config padding"
       )
-      tiling.model.spaceSettings.updateAll { settings in
-        for change in changes {
-          settings.padding[change.side] = padding[change.side]
-        }
-      }
-      tiling.reflowVisibleSpaces()
+      tiling.send(.setPadding(padding, sides: Set(changes.map(\.side)), spaceID: nil))
       return .acknowledged(id: id)
     }
 
@@ -248,8 +245,7 @@ struct ConfigCommandHandler {
       to: tiling.model.spaceSettings.settings(for: spaceID).padding,
       context: "space padding"
     )
-    tiling.model.spaceSettings.setPadding(padding, for: spaceID)
-    tiling.reflow(spaceID: spaceID)
+    tiling.send(.setPadding(padding, sides: Set(PaddingSide.allCases), spaceID: spaceID))
     return .acknowledged(id: id)
   }
 

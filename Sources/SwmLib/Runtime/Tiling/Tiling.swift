@@ -105,13 +105,12 @@ public final class Tiling {
         }
       }
     frameReconciler?.onFrameRefused = { [weak self] id, target, actual in
-      self?.recordRefusedFrame(for: id, target: target, actual: actual)
+      self?.send(.frameRefused(id, target: target, actual: actual))
     }
     if let windows {
       frameReconciler?.onInteractionEnded = { [weak self] in
-        guard let self else { return }
-        self.retryDwindle(Array(self.model.layouts.keys))
-        self.reconcileAndReflowVisibleSpaces()
+        self?.cancelScheduledReconcile()
+        self?.send(.interactionEnded)
       }
       frameReconciler?.monitorInteractions { point in
         guard let id = WindowServerClient.shared.frontmostWindowID(at: point),
@@ -133,11 +132,11 @@ public final class Tiling {
   var defaultState: TilingLayoutState { model.defaults }
 
   func activeSpaceDidChange(to spaceID: UInt64) {
-    model.activeSpace.update(to: spaceID)
+    send(.activeSpaceChanged(spaceID))
   }
 
   func activeSpaceBecameUnavailable() {
-    model.activeSpace.invalidate()
+    send(.activeSpaceUnavailable)
   }
 
   /// The active Space, read from the window server when no Space event has reported it.
@@ -145,7 +144,7 @@ public final class Tiling {
     if let id = model.activeSpace.current { return id }
     guard let id = spaces.activeSpaceProvider() else { return nil }
 
-    model.activeSpace.update(to: id)
+    send(.activeSpaceChanged(id))
     return id
   }
 
@@ -178,13 +177,9 @@ public final class Tiling {
   func restoreSettings(_ snapshot: TilingSettingsSnapshot) -> Bool {
     setAnimationDuration(snapshot.animationDuration)
     setAnimationEasing(snapshot.animationEasing)
-    return update {
-      $0.restoreLayoutSettings(
-        defaults: snapshot.defaults,
-        byLayoutID: snapshot.byLayoutID,
-        effects: &$1
-      )
-    }
+    return send(
+      .restoreLayoutSettings(defaults: snapshot.defaults, byLayoutID: snapshot.byLayoutID)
+    ) == .done
   }
 
   func destinationFrame(for windowID: CGWindowID) -> CGRect? {
@@ -210,7 +205,7 @@ public final class Tiling {
   }
 
   func cancelAnimations() {
-    update { $0.cancelAllAnimations(effects: &$1) }
+    send(.cancelAnimations)
   }
 
   func layoutState(for spaceID: UInt64) -> TilingLayoutState? {
@@ -234,14 +229,38 @@ public final class Tiling {
     model.layoutPlan(for: layoutID)
   }
 
-  /// Changes the model, then runs the effects the change asked for.
+  func masterWindowID(inLayoutContaining windowID: CGWindowID) -> CGWindowID? {
+    model.masterWindowID(inLayoutContaining: windowID)
+  }
+
+  func cycledWindowID(
+    from windowID: CGWindowID?,
+    in direction: CycleDirection,
+    fallbackSpaceID: UInt64? = nil
+  ) -> CGWindowID? {
+    model.cycledWindowID(from: windowID, in: direction, fallbackSpaceID: fallbackSpaceID)
+  }
+
+  /// Applies a command, runs its effects, and returns what it did.
   @discardableResult
-  func update<Result>(_ body: (inout TilingModel, inout [TilingEffect]) -> Result) -> Result {
-    var effects = [TilingEffect]()
-    let result = body(&model, &effects)
-    run(effects)
+  func send(_ command: TilingCommand) -> TilingResult {
+    var command = command
+    if case .swapWindow(let windowID, let direction, _) = command,
+      let candidates = model.floatingSwapCandidates(for: windowID)
+    {
+      let frames = frameReconciler?.frames(for: candidates) ?? [:]
+      command = .swapWindow(windowID, direction, floatingFrames: frames)
+    }
+    return send(.command(command))
+  }
+
+  /// Applies an input to the model, then runs the effects it asked for.
+  @discardableResult
+  func send(_ input: TilingInput) -> TilingResult {
+    let update = model.update(input)
+    run(update.effects)
     updateMembershipPolling()
-    return result
+    return update.result
   }
 
   /// Performs the model's effects against the platform, in order.
@@ -252,9 +271,7 @@ public final class Tiling {
         frameReconciler?.apply(frames)
       case .applyDwindleFrames(let id, let attempt, let frames):
         frameReconciler?.apply(frames) { [weak self] results in
-          self?.update {
-            $0.dwindleFramesDelivered(id, attempt: attempt, results: results, effects: &$1)
-          }
+          self?.send(.dwindleFramesDelivered(id, attempt: attempt, results: results))
         }
       case .cancelAnimations(let windowIDs):
         frameReconciler?.cancelAnimations(for: windowIDs)
@@ -266,17 +283,35 @@ public final class Tiling {
         frameReconciler?.prepareForSynchronousMutation(for: windowID)
       case .placeWindow(let placement, let windowID, let destination, let settings):
         let result = rulePlacement(placement, windowID, destination, settings)
-        model.finishRulePlacement(placement, for: windowID, result: result)
+        send(.placementFinished(placement, windowID, result))
       case .moveToSpace(let windowID, let index):
         startRuleSpaceMove(windowID, to: index)
-      case .reconcile:
-        reconcile()
+      case .readSnapshot(let ruleTargets):
+        send(.snapshot(readSnapshot(ruleTargets: ruleTargets)))
+      case .reconciled(let liveWindowIDs):
+        assert(
+          invariantViolations(liveWindowIDs: liveWindowIDs).isEmpty,
+          "tiling invariants violated: \(invariantViolations(liveWindowIDs: liveWindowIDs))"
+        )
       case .scheduleReconcile:
         scheduleReconcileAndReflow()
       case .log(let message, let level):
         log(message, level: level)
       }
     }
+  }
+
+  private func readSnapshot(ruleTargets: Bool) -> TilingSnapshot {
+    let snapshot = snapshot()
+    return TilingSnapshot(
+      windows: snapshot.windows,
+      topology: snapshot.topology,
+      placementContext: RulePlacementContext(
+        interactingWindowIDs: Set(snapshot.windows.map(\.id).filter(isInteractingWithWindow)),
+        spaceIDs: ruleTargets ? ruleSpaceIDs() : [],
+        displayIDs: ruleTargets ? ruleDisplayIDs() : []
+      )
+    )
   }
 }
 

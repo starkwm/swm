@@ -129,7 +129,7 @@ package protocol WindowRuleSubject {
 
 extension TilingWindowSnapshot: WindowRuleSubject {}
 
-package struct WindowRuleIdentity: WindowRuleSubject {
+package struct WindowRuleIdentity: WindowRuleSubject, Equatable {
   package let app: String?
   package let title: String?
   package let bundleID: String?

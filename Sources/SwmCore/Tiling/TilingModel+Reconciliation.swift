@@ -12,7 +12,7 @@ package struct ReconcileStart: Equatable {
 extension TilingModel {
   /// Starts a reconcile: resolves what the rules ask of each window and which windows float.
   ///
-  /// Rule placements run next, then ``reconcile(_:windows:topology:placedWindowIDs:movingWindowIDs:effects:)``
+  /// Rule placements run next, then ``reconcile(_:windows:topology:placedWindowIDs:effects:)``
   /// with a snapshot taken after them.
   package mutating func beginReconcile(
     windows snapshots: [TilingWindowSnapshot],
@@ -41,13 +41,11 @@ extension TilingModel {
   ///
   /// - Parameters:
   ///   - placedWindowIDs: Windows rule placements moved, whose layouts are read again.
-  ///   - movingWindowIDs: Windows moving to a rule's Space, which stay out of their layouts.
   package mutating func reconcile(
     _ start: ReconcileStart,
     windows snapshots: [TilingWindowSnapshot],
     topology: SpaceTopology,
     placedWindowIDs: Set<CGWindowID>,
-    movingWindowIDs: Set<CGWindowID>,
     effects: inout [TilingEffect]
   ) {
     let snapshots = snapshots.sorted { $0.id < $1.id }

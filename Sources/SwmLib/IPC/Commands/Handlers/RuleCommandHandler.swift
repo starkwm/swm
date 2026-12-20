@@ -17,15 +17,23 @@ struct RuleCommandHandler {
         } catch let error as WindowRuleError {
           throw IPCCommandError.invalidRequest(error.message)
         }
-        if let staging { try staging.addRule(rule) } else { try tiling.addRule(rule) }
+        if let staging {
+          try staging.addRule(rule)
+        } else {
+          var rules = tiling.rules
+          try rules.appendUniquelyLabeled(rule)
+          tiling.send(.setRules(rules))
+        }
       case .remove(let selector):
         if let staging {
           try staging.removeRule(selector: selector)
         } else {
-          try tiling.removeRule(selector: selector)
+          var rules = tiling.rules
+          try rules.remove(selector: selector)
+          tiling.send(.setRules(rules))
         }
       case .clear:
-        if let staging { staging.removeAllRules() } else { tiling.removeAllRules() }
+        if let staging { staging.removeAllRules() } else { tiling.send(.setRules([])) }
       case .list:
         return try .json(
           id: request.id,

@@ -8,7 +8,7 @@ extension WindowCommandHandler {
     layout: WindowLayoutSelection
   ) throws -> IPCResponse {
     let window = try selectedWindow(selection)
-    guard tiling.setWindowLayout(layout, for: window.id) else {
+    guard tiling.send(.setWindowLayout(layout, window.id)) == .done else {
       throw IPCCommandError.invalidRequest("automatic tiling unavailable for window: \(window.id)")
     }
     return .success(id: id, message: layout.rawValue)
@@ -37,7 +37,7 @@ extension WindowCommandHandler {
     direction: CardinalDirection
   ) throws -> IPCResponse {
     let window = try selectedWindow(selection)
-    guard tiling.swapWindow(window.id, in: direction) else {
+    guard tiling.send(.swapWindow(window.id, direction)) == .done else {
       throw IPCCommandError.invalidRequest(
         "window has no swappable neighbour in direction: \(direction.rawValue)"
       )
@@ -47,7 +47,7 @@ extension WindowCommandHandler {
 
   func swapCycle(id: String, direction: CycleDirection) throws -> IPCResponse {
     let window = try selectedWindow(.focused)
-    guard tiling.swapWindowInOrder(window.id, in: direction) else {
+    guard tiling.send(.swapWindowInOrder(window.id, direction)) == .done else {
       throw IPCCommandError.invalidRequest("window has no swap-cycle neighbour: \(window.id)")
     }
     return .acknowledged(id: id)
@@ -55,7 +55,7 @@ extension WindowCommandHandler {
 
   func swapWithMaster(id: String, selection: WindowSelection) throws -> IPCResponse {
     let window = try selectedWindow(selection)
-    guard tiling.swapWindowWithMaster(window.id) else {
+    guard tiling.send(.swapWindowWithMaster(window.id)) == .done else {
       throw IPCCommandError.invalidRequest("window is not in a master layout: \(window.id)")
     }
     return .acknowledged(id: id)
@@ -78,7 +78,7 @@ extension WindowCommandHandler {
     change: LayoutRatioChange
   ) throws -> IPCResponse {
     let window = try selectedWindow(selection)
-    guard tiling.changeDwindleSplitRatio(change, for: window.id) != nil else {
+    guard tiling.send(.changeDwindleSplitRatio(change, window.id)) != .ignored else {
       throw IPCCommandError.invalidRequest("window has no dwindle split: \(window.id)")
     }
     return .acknowledged(id: id)
@@ -86,7 +86,7 @@ extension WindowCommandHandler {
 
   func toggleSplit(id: String, selection: WindowSelection) throws -> IPCResponse {
     let window = try selectedWindow(selection)
-    guard tiling.toggleDwindleSplit(for: window.id) else {
+    guard tiling.send(.toggleDwindleSplit(window.id)) == .done else {
       throw IPCCommandError.invalidRequest(
         "window has no dwindle split to toggle, or preserve-split is off: \(window.id)"
       )
@@ -96,7 +96,7 @@ extension WindowCommandHandler {
 
   func swapSplit(id: String, selection: WindowSelection) throws -> IPCResponse {
     let window = try selectedWindow(selection)
-    guard tiling.swapDwindleSplit(for: window.id) else {
+    guard tiling.send(.swapDwindleSplit(window.id)) == .done else {
       throw IPCCommandError.invalidRequest("window has no dwindle split to swap: \(window.id)")
     }
     return .acknowledged(id: id)
