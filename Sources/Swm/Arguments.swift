@@ -1,5 +1,6 @@
 import ArgumentParser
 import Foundation
+import SwmCore
 import SwmLib
 
 struct Arguments: ParsableCommand {

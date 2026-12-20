@@ -189,7 +189,7 @@ extension Tiling {
         windowDidFocus(windowID)
       }
     }
-    for (id, attempt) in model.dwindleAttempts where dwindleContext(id) != attempt.context {
+    for (id, attempt) in model.dwindleAttempts where model.dwindleContext(id) != attempt.context {
       frameReconciler?.cancelAnimations(for: attempt.context.tree?.windowIDs ?? [])
       model.dwindleAttempts.removeValue(forKey: id)
     }
@@ -248,10 +248,7 @@ extension Tiling {
   }
 
   func updateMembershipPolling() {
-    guard
-      model.defaults.selection != .float
-        || model.layouts.values.contains(where: { $0.selection != .float })
-    else {
+    guard model.needsMembershipPolling else {
       membershipPollingTask?.cancel()
       membershipPollingTask = nil
       return
