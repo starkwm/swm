@@ -3,8 +3,9 @@ import AppKit
 @MainActor
 struct WindowCommandHandler {
   let windows: Windows
-  let spaces: Spaces
   let tiling: Tiling
+
+  var platform: Platform { tiling.platform }
 
   func dispatch(id: String, command: IPCCommand.Window) async -> IPCResponse {
     await IPCCommandError.catching(id: id) {
@@ -64,7 +65,7 @@ struct WindowCommandHandler {
         let directionalWindow = windows.directionalWindow(
           from: sourceWindow,
           in: direction,
-          spaces: spaces
+          spaces: platform.spaces
         )
       else {
         throw IPCCommandError.invalidRequest(
@@ -95,7 +96,7 @@ struct WindowCommandHandler {
         let neighbour = windows.directionalWindow(
           from: sourceWindow,
           in: direction,
-          spaces: spaces,
+          spaces: platform.spaces,
           isEligible: mouseWarp.isOnScreen
         )
       else {

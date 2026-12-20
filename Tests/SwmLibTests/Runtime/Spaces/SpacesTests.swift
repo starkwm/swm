@@ -10,7 +10,6 @@ import Testing
 struct SpacesTests {
   @Test("snapshotTopology: carries failed and incomplete snapshots as unavailable")
   func snapshotTopologyCarriesFailedAndIncompleteSnapshotsAsUnavailable() throws {
-    let spaces = Spaces(activeSpaceID: nil)
     let display = DisplaySpaces(
       id: .init(rawValue: "display"),
       spaces: [.init(id: .init(rawValue: 10), type: .desktop)],
@@ -19,7 +18,7 @@ struct SpacesTests {
     var snapshot = SpaceSnapshot(displays: [display], activeSpaceID: nil)
     var membershipReads = 0
     let read = {
-      spaces.snapshotTopology(
+      Spaces.snapshotTopology(
         for: [1],
         snapshot: { snapshot },
         membership: { _ in
@@ -32,7 +31,7 @@ struct SpacesTests {
     #expect(read() == nil)
     #expect(membershipReads == 0)
     #expect(
-      spaces.snapshotTopology(for: [], snapshot: { throw TestTopologyError.unavailable }) == nil
+      Spaces.snapshotTopology(for: [], snapshot: { throw TestTopologyError.unavailable }) == nil
     )
     snapshot = SpaceSnapshot(displays: [display], activeSpaceID: .init(rawValue: 10))
     let topology = try #require(read())
@@ -43,14 +42,13 @@ struct SpacesTests {
 
   @Test("snapshotTopology: reports a window whose membership read fails on no Space")
   func snapshotTopologyReportsAWindowWhoseMembershipReadFailsOnNoSpace() throws {
-    let spaces = Spaces(activeSpaceID: nil)
     let display = DisplaySpaces(
       id: .init(rawValue: "display"),
       spaces: [.init(id: .init(rawValue: 10), type: .desktop)],
       currentSpaceID: .init(rawValue: 10)
     )
     let topology = try #require(
-      spaces.snapshotTopology(
+      Spaces.snapshotTopology(
         for: [0, 1],
         snapshot: { SpaceSnapshot(displays: [display], activeSpaceID: .init(rawValue: 10)) },
         membership: { windowID in

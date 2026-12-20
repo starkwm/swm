@@ -3,119 +3,22 @@ import SwmCore
 
 @MainActor
 public final class Tiling {
-  typealias RulePlacementHandler = (
-    WindowRulePlacement, CGWindowID, TilingLayoutID, SpaceSettings
-  ) -> WindowRulePlacementResult
-  typealias RuleSpaceMoveHandler = (CGWindowID, Int) async throws -> Void
-  typealias SnapshotProvider = () -> TilingReconciliationSnapshot
-  typealias WindowSpaceMembershipProvider = () -> [CGWindowID: Set<UInt64>]
-  typealias UnavailableFactsProvider = (Set<CGWindowID>) -> Set<CGWindowID>
-  typealias RuleIdentityProvider = (CGWindowID) -> WindowRuleIdentity?
-
   private(set) var model: TilingModel
 
-  let snapshot: SnapshotProvider
-  let spaces: Spaces
-  let windows: Windows?
-  let frameReconciler: WindowFrameReconciler?
-  let windowSpaceMembership: WindowSpaceMembershipProvider
-  let unavailableFacts: UnavailableFactsProvider
-  let ruleIdentity: RuleIdentityProvider
-  let ruleDisplayIDs: () -> [String]
-  let rulePlacement: RulePlacementHandler
-  let ruleSpaceIDs: () -> [UInt64]
-  let ruleSpaceMove: RuleSpaceMoveHandler
+  let platform: Platform
   var timers = [TilingTimer: Task<Void, Never>]()
   var ruleSpaceMoveTasks = [CGWindowID: Task<Void, Never>]()
 
-  public convenience init(windows: Windows, spaces: Spaces) {
-    self.init(
-      snapshot: {
-        let windowSnapshots = windows.allWindows().map { $0.tilingSnapshot() }
-        return TilingReconciliationSnapshot(
-          windows: windowSnapshots,
-          topology: spaces.snapshotTopology(for: windowSnapshots.map(\.id))
-        )
-      },
-      spaces: spaces,
-      windows: windows,
-      frameReconciler: WindowFrameReconciler(
-        currentFrame: { windows.window(by: $0)?.frame() },
-        delivery: AnimationFrameDelivery(windows: windows)
-      ),
-      windowSpaceMembership: {
-        Dictionary(
-          uniqueKeysWithValues: windows.allWindows().map { window in
-            (window.id, Set(WindowServerClient.shared.spaceIDs(containing: window.id)))
-          }
-        )
-      },
-      unavailableFacts: { windowIDs in
-        windowIDs.filter { windows.window(by: $0)?.hasUnavailableTilingFacts ?? false }
-      },
-      ruleIdentity: { windows.window(by: $0)?.ruleIdentity }
-    )
-  }
+  var frameReconciler: WindowFrameReconciler? { platform.frames }
 
-  init(
-    snapshot: @escaping SnapshotProvider,
-    spaces: Spaces,
-    windows: Windows? = nil,
-    frameReconciler: WindowFrameReconciler? = nil,
-    windowSpaceMembership: WindowSpaceMembershipProvider? = nil,
-    unavailableFacts: UnavailableFactsProvider? = nil,
-    ruleIdentity: RuleIdentityProvider? = nil,
-    rulePlacement: RulePlacementHandler? = nil,
-    ruleDisplayIDs: @escaping () -> [String] = { WindowRulePlacementApplier.displayIDs() },
-    ruleSpaceIDs: @escaping () -> [UInt64] = { WindowServerClient.shared.allSpaceIDs() },
-    ruleSpaceMove: RuleSpaceMoveHandler? = nil
-  ) {
-    self.ruleDisplayIDs = ruleDisplayIDs
-    self.ruleSpaceIDs = ruleSpaceIDs
-    self.ruleSpaceMove =
-      ruleSpaceMove ?? { windowID, index in
-        guard let windows else { return }
-        try await WindowRulePlacementApplier(windows: windows).move(windowID, toSpace: index)
-      }
-    self.rulePlacement =
-      rulePlacement ?? { placement, windowID, destination, settings in
-        guard let windows else { return .deferred }
-        return WindowRulePlacementApplier(windows: windows)
-          .apply(placement, to: windowID, destination: destination, settings: settings)
-      }
-    self.snapshot = snapshot
-    self.spaces = spaces
-    model = TilingModel(activeSpaceID: spaces.initialActiveSpaceID)
-    self.windows = windows
-    self.frameReconciler = frameReconciler
-    self.windowSpaceMembership =
-      windowSpaceMembership ?? { snapshot().topology?.spaceIDsByWindowID ?? [:] }
-    self.unavailableFacts =
-      unavailableFacts ?? { windowIDs in
-        Set(
-          snapshot().windows.filter { windowIDs.contains($0.id) && $0.hasUnavailableFacts }
-            .map(\.id)
-        )
-      }
-    self.ruleIdentity =
-      ruleIdentity ?? { windowID in
-        snapshot().windows.first { $0.id == windowID }.map {
-          WindowRuleIdentity(app: $0.app, title: $0.title, bundleID: $0.bundleID)
-        }
-      }
-    frameReconciler?.onFrameRefused = { [weak self] id, target, actual in
+  public init(platform: Platform) {
+    self.platform = platform
+    model = TilingModel(activeSpaceID: platform.spaces.activeSpaceID())
+    platform.frames?.onFrameRefused = { [weak self] id, target, actual in
       self?.send(.frameRefused(id, target: target, actual: actual))
     }
-    if let windows {
-      frameReconciler?.onInteractionEnded = { [weak self] in
-        self?.send(.interactionEnded)
-      }
-      frameReconciler?.monitorInteractions { point in
-        guard let id = WindowServerClient.shared.frontmostWindowID(at: point),
-          windows.window(by: id) != nil
-        else { return nil }
-        return id
-      }
+    platform.frames?.onInteractionEnded = { [weak self] in
+      self?.send(.interactionEnded)
     }
   }
 
@@ -139,7 +42,7 @@ public final class Tiling {
   /// The active Space, read from the window server when no Space event has reported it.
   func resolveActiveSpaceID() -> UInt64? {
     if let id = model.activeSpace.current { return id }
-    guard let id = spaces.activeSpaceProvider() else { return nil }
+    guard let id = platform.spaces.activeSpaceID() else { return nil }
 
     send(.activeSpaceChanged(id))
     return id
@@ -278,7 +181,8 @@ public final class Tiling {
       case .prepareForSynchronousMutation(let windowID):
         frameReconciler?.prepareForSynchronousMutation(for: windowID)
       case .placeWindow(let placement, let windowID, let destination, let settings):
-        let result = rulePlacement(placement, windowID, destination, settings)
+        let result = platform.windows.place(
+          placement, windowID: windowID, destination: destination, settings: settings)
         send(.placementFinished(placement, windowID, result))
       case .moveToSpace(let windowID, let index):
         startRuleSpaceMove(windowID, to: index)
@@ -294,12 +198,17 @@ public final class Tiling {
       case .cancel(let timer):
         timers.removeValue(forKey: timer)?.cancel()
       case .readMembership:
-        send(.membershipRead(windowSpaceMembership()))
+        send(.membershipRead(platform.windows.spaceMembership()))
       case .readFacts(let windowIDs):
-        send(.factsRead(stillUnavailable: unavailableFacts(windowIDs), checked: windowIDs))
+        send(
+          .factsRead(
+            stillUnavailable: platform.windows.windowsWithUnavailableFacts(in: windowIDs),
+            checked: windowIDs
+          )
+        )
       case .logWindow(let message, let windowID):
-        if let window = windows?.window(by: windowID) {
-          log("\(message) \(window)")
+        if let description = platform.windows.description(of: windowID) {
+          log("\(message) \(description)")
         } else {
           log("\(message) id: \(windowID)")
         }
@@ -310,14 +219,14 @@ public final class Tiling {
   }
 
   private func readSnapshot(ruleTargets: Bool) -> TilingSnapshot {
-    let snapshot = snapshot()
+    let snapshot = platform.windows.tilingSnapshot()
     return TilingSnapshot(
       windows: snapshot.windows,
       topology: snapshot.topology,
       placementContext: RulePlacementContext(
         interactingWindowIDs: Set(snapshot.windows.map(\.id).filter(isInteractingWithWindow)),
-        spaceIDs: ruleTargets ? ruleSpaceIDs() : [],
-        displayIDs: ruleTargets ? ruleDisplayIDs() : []
+        spaceIDs: ruleTargets ? platform.spaces.allSpaceIDs() : [],
+        displayIDs: ruleTargets ? platform.spaces.displayIDs() : []
       )
     )
   }

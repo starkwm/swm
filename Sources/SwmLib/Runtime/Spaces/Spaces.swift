@@ -4,7 +4,12 @@ import StarkSkyLight
 import SwmCore
 
 @MainActor
-public final class Spaces {
+public enum Spaces {
+  /// Fails when the window server's Space queries are unavailable.
+  public static func requireSpaceQueries() throws {
+    _ = try WindowServerClient.spaceClient.get()
+  }
+
   static func all(
     in snapshot: SpaceSnapshot? = WindowServerClient.shared.spaceSnapshotIfAvailable()
   ) -> [Space] {
@@ -32,24 +37,7 @@ public final class Spaces {
     )
   }
 
-  /// The active Space when swm started, before any Space event arrived.
-  let initialActiveSpaceID: UInt64?
-
-  /// Reads the active Space from the window server.
-  let activeSpaceProvider: () -> UInt64?
-
-  public convenience init() throws {
-    _ = try WindowServerClient.spaceClient.get()
-    let provider = { WindowServerClient.shared.activeSpace() }
-    self.init(activeSpaceID: provider(), activeSpaceProvider: provider)
-  }
-
-  init(activeSpaceID: UInt64?, activeSpaceProvider: @escaping () -> UInt64? = { nil }) {
-    initialActiveSpaceID = activeSpaceID
-    self.activeSpaceProvider = activeSpaceProvider
-  }
-
-  func snapshotTopology(
+  static func snapshotTopology(
     for windowIDs: [CGWindowID],
     snapshot: () throws -> SpaceSnapshot = { try WindowServerClient.shared.spaceSnapshot() },
     membership: (CGWindowID) throws -> [UInt64] = {

@@ -346,14 +346,14 @@ private final class FrameHarness {
     self.displays = displays
     reconciler = makeTestReconciler(app, automaticallySchedule: true)
     tiling = Tiling(
-      snapshot: { [unowned self] in
-        TilingReconciliationSnapshot(windows: self.windows, topology: self.topology())
-      },
-      spaces: Spaces(activeSpaceID: nil),
-      frameReconciler: reconciler,
-      windowSpaceMembership: { [unowned self] in self.topology().spaceIDsByWindowID },
-      ruleDisplayIDs: { [unowned self] in self.displays.keys.sorted() },
-      ruleSpaceIDs: { [10, 11] }
+      platform: FakePlatform(
+        snapshot: { [unowned self] in
+          TilingReconciliationSnapshot(windows: self.windows, topology: self.topology())
+        },
+        windowSpaceMembership: { [unowned self] in self.topology().spaceIDsByWindowID },
+        ruleDisplayIDs: { [unowned self] in self.displays.keys.sorted() },
+        ruleSpaceIDs: { [10, 11] }
+      ).platform(frames: reconciler)
     )
   }
 

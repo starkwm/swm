@@ -9,24 +9,26 @@ import Testing
 struct SpaceLifecycleHandlerTests {
   @Test("refresh: reconciles layouts and removes stale settings without changing focus history")
   func refreshReconcilesLayoutsAndRemovesStaleSettingsWithoutChangingFocusHistory() {
-    let spaces = Spaces(activeSpaceID: 33)
+    let activeSpaceID: UInt64? = 33
     var visibleFrame = CGRect(x: 0, y: 0, width: 1_000, height: 800)
     let tiling = Tiling(
-      snapshot: {
-        TilingReconciliationSnapshot(
-          windows: [window(id: 1)],
-          topology: SpaceTopology(
-            spacesByID: [
-              11: SpaceTopologyDescriptor(id: 11, displayID: "display", type: .normal),
-              33: SpaceTopologyDescriptor(id: 33, displayID: "display", type: .normal),
-            ],
-            visibleSpaceIDByDisplayID: ["display": 11],
-            spaceIDsByWindowID: [1: [11]],
-            displaysByID: ["display": SpaceTopologyDisplay(visibleFrame: visibleFrame)]
+      platform: FakePlatform(
+        snapshot: {
+          TilingReconciliationSnapshot(
+            windows: [window(id: 1)],
+            topology: SpaceTopology(
+              spacesByID: [
+                11: SpaceTopologyDescriptor(id: 11, displayID: "display", type: .normal),
+                33: SpaceTopologyDescriptor(id: 33, displayID: "display", type: .normal),
+              ],
+              visibleSpaceIDByDisplayID: ["display": 11],
+              spaceIDsByWindowID: [1: [11]],
+              displaysByID: ["display": SpaceTopologyDisplay(visibleFrame: visibleFrame)]
+            )
           )
-        )
-      },
-      spaces: spaces
+        },
+        activeSpaceID: activeSpaceID
+      ).platform()
     )
     tiling.activeSpaceDidChange(to: 11)
     tiling.send(.setGap(5, spaceID: nil))
@@ -52,11 +54,13 @@ struct SpaceLifecycleHandlerTests {
 
   @Test("unavailable change: clears focus tracking until reconciliation reads the active Space")
   func unavailableChangeClearsFocusTrackingUntilReconciliationReadsTheActiveSpace() {
-    let spaces = Spaces(activeSpaceID: 33)
+    let activeSpaceID: UInt64? = 33
     var topology: SpaceTopology?
     let tiling = Tiling(
-      snapshot: { TilingReconciliationSnapshot(windows: [], topology: topology) },
-      spaces: spaces
+      platform: FakePlatform(
+        snapshot: { TilingReconciliationSnapshot(windows: [], topology: topology) },
+        activeSpaceID: activeSpaceID
+      ).platform()
     )
     tiling.activeSpaceDidChange(to: 11)
     let handler = SpaceLifecycleHandler(

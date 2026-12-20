@@ -5,7 +5,7 @@ import SwmCore
 
 @MainActor
 func makeTestTiling(
-  spaces: Spaces,
+  activeSpaceID: UInt64? = nil,
   windows: [TilingWindowSnapshot] = [],
   topology: SpaceTopology = SpaceTopology(
     spacesByID: [:],
@@ -15,13 +15,15 @@ func makeTestTiling(
   )
 ) -> Tiling {
   Tiling(
-    snapshot: {
-      TilingReconciliationSnapshot(
-        windows: windows,
-        topology: topology
-      )
-    },
-    spaces: spaces
+    platform: FakePlatform(
+      snapshot: {
+        TilingReconciliationSnapshot(
+          windows: windows,
+          topology: topology
+        )
+      },
+      activeSpaceID: activeSpaceID
+    ).platform()
   )
 }
 
@@ -31,7 +33,7 @@ func makeTiling(
   memberships: [CGWindowID: Set<UInt64>] = [1: [10]],
   visibleSpaceID: UInt64 = 10,
   frameReconciler: WindowFrameReconciler? = nil,
-  rulePlacement: Tiling.RulePlacementHandler? = nil
+  rulePlacement: FakePlatform.RulePlacementHandler? = nil
 ) -> Tiling {
   makeTiling(
     windows: { windows },
@@ -49,34 +51,33 @@ func makeTiling(
   visibleSpaceID: UInt64 = 10,
   displayBounds: @escaping () -> CGRect = { CGRect(x: 0, y: 0, width: 1_000, height: 800) },
   frameReconciler: WindowFrameReconciler? = nil,
-  rulePlacement: Tiling.RulePlacementHandler? = nil
+  rulePlacement: FakePlatform.RulePlacementHandler? = nil
 ) -> Tiling {
-  let spaces = Spaces(activeSpaceID: nil)
   return Tiling(
-    snapshot: {
-      TilingReconciliationSnapshot(
-        windows: windows(),
-        topology: SpaceTopology(
-          spacesByID: [
-            10: SpaceTopologyDescriptor(id: 10, displayID: "display", type: .normal),
-            11: SpaceTopologyDescriptor(id: 11, displayID: "display", type: .normal),
-            12: SpaceTopologyDescriptor(id: 12, displayID: "display", type: .fullscreen),
-          ],
-          visibleSpaceIDByDisplayID: ["display": visibleSpaceID],
-          spaceIDsByWindowID: memberships(),
-          displaysByID: [
-            "display": SpaceTopologyDisplay(
-              visibleFrame: displayBounds()
-            )
-          ]
+    platform: FakePlatform(
+      snapshot: {
+        TilingReconciliationSnapshot(
+          windows: windows(),
+          topology: SpaceTopology(
+            spacesByID: [
+              10: SpaceTopologyDescriptor(id: 10, displayID: "display", type: .normal),
+              11: SpaceTopologyDescriptor(id: 11, displayID: "display", type: .normal),
+              12: SpaceTopologyDescriptor(id: 12, displayID: "display", type: .fullscreen),
+            ],
+            visibleSpaceIDByDisplayID: ["display": visibleSpaceID],
+            spaceIDsByWindowID: memberships(),
+            displaysByID: [
+              "display": SpaceTopologyDisplay(
+                visibleFrame: displayBounds()
+              )
+            ]
+          )
         )
-      )
-    },
-    spaces: spaces,
-    frameReconciler: frameReconciler,
-    windowSpaceMembership: memberships,
-    rulePlacement: rulePlacement,
-    ruleDisplayIDs: { ["display"] }
+      },
+      windowSpaceMembership: memberships,
+      rulePlacement: rulePlacement,
+      ruleDisplayIDs: { ["display"] }
+    ).platform(frames: frameReconciler)
   )
 }
 
@@ -104,26 +105,26 @@ func makeSharedSpaceTiling(
   windows: @escaping () -> [TilingWindowSnapshot],
   displays: @escaping () -> [String: SpaceTopologyDisplay]
 ) -> Tiling {
-  let spaces = Spaces(activeSpaceID: nil)
   return Tiling(
-    snapshot: {
-      let windows = windows()
-      return TilingReconciliationSnapshot(
-        windows: windows,
-        topology: SpaceTopology(
-          spacesByID: [
-            10: SpaceTopologyDescriptor(id: 10, displayID: "Main", type: .normal),
-            11: SpaceTopologyDescriptor(id: 11, displayID: "Main", type: .normal),
-          ],
-          visibleSpaceIDByDisplayID: ["Main": 10],
-          spaceIDsByWindowID: Dictionary(
-            uniqueKeysWithValues: windows.map { ($0.id, Set([UInt64(10)])) }
-          ),
-          displaysByID: displays()
+    platform: FakePlatform(
+      snapshot: {
+        let windows = windows()
+        return TilingReconciliationSnapshot(
+          windows: windows,
+          topology: SpaceTopology(
+            spacesByID: [
+              10: SpaceTopologyDescriptor(id: 10, displayID: "Main", type: .normal),
+              11: SpaceTopologyDescriptor(id: 11, displayID: "Main", type: .normal),
+            ],
+            visibleSpaceIDByDisplayID: ["Main": 10],
+            spaceIDsByWindowID: Dictionary(
+              uniqueKeysWithValues: windows.map { ($0.id, Set([UInt64(10)])) }
+            ),
+            displaysByID: displays()
+          )
         )
-      )
-    },
-    spaces: spaces
+      }
+    ).platform()
   )
 }
 

@@ -3,7 +3,6 @@ import SwmCore
 @MainActor
 struct IPCCommandDispatcher {
   private let windows: Windows
-  private let spaces: Spaces
   private let displays: Displays
   private let tiling: Tiling
   private let reload: ConfigReload
@@ -11,22 +10,19 @@ struct IPCCommandDispatcher {
 
   init(
     windows: Windows,
-    spaces: Spaces,
     displays: Displays,
     tiling: Tiling,
     reload: ConfigReload? = nil,
     activateSpace: ((Int) async throws -> Void)? = nil
   ) {
     self.windows = windows
-    self.spaces = spaces
     self.displays = displays
     self.tiling = tiling
-    self.reload = reload ?? ConfigReload(tiling: tiling, spaces: spaces, windows: windows)
+    self.reload = reload ?? ConfigReload(tiling: tiling, windows: windows)
     self.activateSpace =
       activateSpace ?? { index in
         try await Self.defaultActivateSpace(
           index: index,
-          spaces: spaces,
           windows: windows,
           tiling: tiling
         )
@@ -83,7 +79,6 @@ struct IPCCommandDispatcher {
     case .window(let command):
       return await WindowCommandHandler(
         windows: windows,
-        spaces: spaces,
         tiling: tiling
       ).dispatch(id: request.id, command: command)
 
@@ -97,7 +92,6 @@ struct IPCCommandDispatcher {
 
   private static func defaultActivateSpace(
     index: Int,
-    spaces: Spaces,
     windows: Windows,
     tiling: Tiling
   ) async throws {

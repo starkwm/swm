@@ -183,10 +183,8 @@ private final class ReloadFixture {
     runningProcessIDs: Set<pid_t> = [42]
   ) {
     self.tiling = tiling
-    let spaces = tiling.spaces
     let reload = ConfigReload(
       tiling: tiling,
-      spaces: spaces,
       windows: windows,
       watchProcess: { [process] processID, onExit in
         guard runningProcessIDs.contains(processID) else { return nil }
@@ -197,7 +195,6 @@ private final class ReloadFixture {
     )
     dispatcher = IPCCommandDispatcher(
       windows: windows,
-      spaces: spaces,
       displays: Displays(),
       tiling: tiling,
       reload: reload

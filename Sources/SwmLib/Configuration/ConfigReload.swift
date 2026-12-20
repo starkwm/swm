@@ -34,19 +34,16 @@ final class ConfigReload {
   }
 
   private let tiling: Tiling
-  private let spaces: Spaces
   private let windows: Windows
   private let watchProcess: ProcessWatcher
   private var transaction: Transaction?
 
   init(
     tiling: Tiling,
-    spaces: Spaces,
     windows: Windows,
     watchProcess: @escaping ProcessWatcher = { watchExit(of: $0, onExit: $1) }
   ) {
     self.tiling = tiling
-    self.spaces = spaces
     self.windows = windows
     self.watchProcess = watchProcess
   }

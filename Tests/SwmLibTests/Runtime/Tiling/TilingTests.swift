@@ -211,7 +211,7 @@ struct TilingTests {
 
   @Test("reconcile: preserves layouts through unavailable topology and recovers by polling")
   func reconcilePreservesLayoutsThroughUnavailableTopologyAndRecoversByPolling() async throws {
-    let spaces = Spaces(activeSpaceID: 10)
+    let activeSpaceID: UInt64? = 10
     var candidates = [window(id: 1), window(id: 2), window(id: 3)]
     let complete = SpaceTopology(
       spacesByID: [10: SpaceTopologyDescriptor(id: 10, displayID: "display", type: .normal)],
@@ -226,14 +226,15 @@ struct TilingTests {
     var placements = 0
     let reconciler = makeTestReconciler(app)
     let tiling = Tiling(
-      snapshot: { TilingReconciliationSnapshot(windows: candidates, topology: topology) },
-      spaces: spaces,
-      frameReconciler: reconciler,
-      windowSpaceMembership: { complete.spaceIDsByWindowID },
-      rulePlacement: { _, _, _, _ in
-        placements += 1
-        return .applied
-      }
+      platform: FakePlatform(
+        snapshot: { TilingReconciliationSnapshot(windows: candidates, topology: topology) },
+        activeSpaceID: activeSpaceID,
+        windowSpaceMembership: { complete.spaceIDsByWindowID },
+        rulePlacement: { _, _, _, _ in
+          placements += 1
+          return .applied
+        }
+      ).platform(frames: reconciler)
     )
     tiling.send(
       .setPadding(
@@ -320,31 +321,33 @@ struct TilingTests {
     var memberships: [CGWindowID: Set<UInt64>] = [1: [10], 2: [10]]
     var available = true
     let tiling = Tiling(
-      snapshot: {
-        TilingReconciliationSnapshot(
-          windows: [window(id: 1), window(id: 2)],
-          topology: available
-            ? SpaceTopology(
-              spacesByID: [
-                10: SpaceTopologyDescriptor(id: 10, displayID: "display", type: .normal)
-              ],
-              visibleSpaceIDByDisplayID: ["display": 10],
-              spaceIDsByWindowID: memberships,
-              displaysByID: [
-                "display": SpaceTopologyDisplay(
-                  visibleFrame: CGRect(x: 0, y: 0, width: 1_000, height: 800)
-                )
-              ]
-            ) : nil
-        )
-      },
-      spaces: Spaces(activeSpaceID: 10),
-      rulePlacement: { _, id, _, _ in
-        available = false
-        memberships[id] = []
-        return .applied
-      },
-      ruleDisplayIDs: { ["display"] }
+      platform: FakePlatform(
+        snapshot: {
+          TilingReconciliationSnapshot(
+            windows: [window(id: 1), window(id: 2)],
+            topology: available
+              ? SpaceTopology(
+                spacesByID: [
+                  10: SpaceTopologyDescriptor(id: 10, displayID: "display", type: .normal)
+                ],
+                visibleSpaceIDByDisplayID: ["display": 10],
+                spaceIDsByWindowID: memberships,
+                displaysByID: [
+                  "display": SpaceTopologyDisplay(
+                    visibleFrame: CGRect(x: 0, y: 0, width: 1_000, height: 800)
+                  )
+                ]
+              ) : nil
+          )
+        },
+        activeSpaceID: 10,
+        rulePlacement: { _, id, _, _ in
+          available = false
+          memberships[id] = []
+          return .applied
+        },
+        ruleDisplayIDs: { ["display"] }
+      ).platform()
     )
     tiling.initialize()
     #expect(tiling.setLayout(.dwindle, for: 10))
@@ -593,40 +596,41 @@ struct TilingTests {
     var displayIDs = ["left"]
     var placements = [WindowRulePlacement]()
     let tiling = Tiling(
-      snapshot: {
-        TilingReconciliationSnapshot(
-          windows: [window(id: 1, displayID: currentDisplay), window(id: 2, displayID: "left")],
-          topology: SpaceTopology(
-            spacesByID: [
-              10: SpaceTopologyDescriptor(id: 10, displayID: "left", type: .normal),
-              11: SpaceTopologyDescriptor(id: 11, displayID: "right", type: .normal),
-            ],
-            visibleSpaceIDByDisplayID: ["left": 10, "right": 11],
-            spaceIDsByWindowID: [1: [currentSpace], 2: [10]],
-            displaysByID: [
-              "left": SpaceTopologyDisplay(
-                visibleFrame: CGRect(x: 0, y: 0, width: 1_000, height: 800)
-              ),
-              "right": SpaceTopologyDisplay(
-                visibleFrame: CGRect(x: 1_000, y: 0, width: 1_000, height: 800)
-              ),
-            ]
+      platform: FakePlatform(
+        snapshot: {
+          TilingReconciliationSnapshot(
+            windows: [window(id: 1, displayID: currentDisplay), window(id: 2, displayID: "left")],
+            topology: SpaceTopology(
+              spacesByID: [
+                10: SpaceTopologyDescriptor(id: 10, displayID: "left", type: .normal),
+                11: SpaceTopologyDescriptor(id: 11, displayID: "right", type: .normal),
+              ],
+              visibleSpaceIDByDisplayID: ["left": 10, "right": 11],
+              spaceIDsByWindowID: [1: [currentSpace], 2: [10]],
+              displaysByID: [
+                "left": SpaceTopologyDisplay(
+                  visibleFrame: CGRect(x: 0, y: 0, width: 1_000, height: 800)
+                ),
+                "right": SpaceTopologyDisplay(
+                  visibleFrame: CGRect(x: 1_000, y: 0, width: 1_000, height: 800)
+                ),
+              ]
+            )
           )
-        )
-      },
-      spaces: Spaces(activeSpaceID: nil),
-      rulePlacement: { placement, id, destination, _ in
-        if id == 1 {
-          #expect(destination == layoutID(11, displayID: "right"))
-          placements.append(placement)
-          if placement.display != nil {
-            currentDisplay = "right"
-            currentSpace = 11
+        },
+        rulePlacement: { placement, id, destination, _ in
+          if id == 1 {
+            #expect(destination == layoutID(11, displayID: "right"))
+            placements.append(placement)
+            if placement.display != nil {
+              currentDisplay = "right"
+              currentSpace = 11
+            }
           }
-        }
-        return .applied
-      },
-      ruleDisplayIDs: { displayIDs }
+          return .applied
+        },
+        ruleDisplayIDs: { displayIDs }
+      ).platform()
     )
     tiling.initialize()
     tiling.setLayout(.master, for: 11)
@@ -919,34 +923,35 @@ private func makeSpaceRuleTiling(
   windows: [TilingWindowSnapshot],
   memberships: @escaping () -> [CGWindowID: Set<UInt64>],
   spaceIDs: @escaping () -> [UInt64] = { [10, 11, 12] },
-  move: @escaping Tiling.RuleSpaceMoveHandler
+  move: @escaping (CGWindowID, Int) async throws -> Void
 ) -> Tiling {
   Tiling(
-    snapshot: {
-      TilingReconciliationSnapshot(
-        windows: windows,
-        topology: SpaceTopology(
-          spacesByID: [
-            10: SpaceTopologyDescriptor(id: 10, displayID: "display", type: .normal),
-            11: SpaceTopologyDescriptor(id: 11, displayID: "display", type: .normal),
-            12: SpaceTopologyDescriptor(id: 12, displayID: "display", type: .fullscreen),
-          ],
-          visibleSpaceIDByDisplayID: ["display": 10],
-          spaceIDsByWindowID: memberships(),
-          displaysByID: [
-            "display": SpaceTopologyDisplay(
-              visibleFrame: CGRect(x: 0, y: 0, width: 1_000, height: 800)
-            )
-          ]
+    platform: FakePlatform(
+      snapshot: {
+        TilingReconciliationSnapshot(
+          windows: windows,
+          topology: SpaceTopology(
+            spacesByID: [
+              10: SpaceTopologyDescriptor(id: 10, displayID: "display", type: .normal),
+              11: SpaceTopologyDescriptor(id: 11, displayID: "display", type: .normal),
+              12: SpaceTopologyDescriptor(id: 12, displayID: "display", type: .fullscreen),
+            ],
+            visibleSpaceIDByDisplayID: ["display": 10],
+            spaceIDsByWindowID: memberships(),
+            displaysByID: [
+              "display": SpaceTopologyDisplay(
+                visibleFrame: CGRect(x: 0, y: 0, width: 1_000, height: 800)
+              )
+            ]
+          )
         )
-      )
-    },
-    spaces: Spaces(activeSpaceID: nil),
-    windowSpaceMembership: memberships,
-    rulePlacement: { _, _, _, _ in .applied },
-    ruleDisplayIDs: { ["display"] },
-    ruleSpaceIDs: spaceIDs,
-    ruleSpaceMove: move
+      },
+      windowSpaceMembership: memberships,
+      rulePlacement: { _, _, _, _ in .applied },
+      ruleDisplayIDs: { ["display"] },
+      ruleSpaceIDs: spaceIDs,
+      ruleSpaceMove: move
+    ).platform()
   )
 }
 
