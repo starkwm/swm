@@ -53,31 +53,49 @@ func makeTiling(
   frameReconciler: WindowFrameReconciler? = nil,
   rulePlacement: FakePlatform.RulePlacementHandler? = nil
 ) -> Tiling {
-  return Tiling(
-    platform: FakePlatform(
-      snapshot: {
-        TilingReconciliationSnapshot(
-          windows: windows(),
-          topology: SpaceTopology(
-            spacesByID: [
-              10: SpaceTopologyDescriptor(id: 10, displayID: "display", type: .normal),
-              11: SpaceTopologyDescriptor(id: 11, displayID: "display", type: .normal),
-              12: SpaceTopologyDescriptor(id: 12, displayID: "display", type: .fullscreen),
-            ],
-            visibleSpaceIDByDisplayID: ["display": visibleSpaceID],
-            spaceIDsByWindowID: memberships(),
-            displaysByID: [
-              "display": SpaceTopologyDisplay(
-                visibleFrame: displayBounds()
-              )
-            ]
-          )
-        )
-      },
-      windowSpaceMembership: memberships,
-      rulePlacement: rulePlacement,
-      ruleDisplayIDs: { ["display"] }
+  Tiling(
+    platform: makeFakePlatform(
+      windows: windows,
+      memberships: memberships,
+      visibleSpaceID: visibleSpaceID,
+      displayBounds: displayBounds,
+      rulePlacement: rulePlacement
     ).platform(frames: frameReconciler)
+  )
+}
+
+/// A platform with normal Spaces 10 and 11 and full-screen Space 12 on one display.
+@MainActor
+func makeFakePlatform(
+  windows: @escaping () -> [TilingWindowSnapshot],
+  memberships: @escaping () -> [CGWindowID: Set<UInt64>],
+  visibleSpaceID: UInt64 = 10,
+  displayBounds: @escaping () -> CGRect = { CGRect(x: 0, y: 0, width: 1_000, height: 800) },
+  rulePlacement: FakePlatform.RulePlacementHandler? = nil
+) -> FakePlatform {
+  FakePlatform(
+    snapshot: {
+      TilingReconciliationSnapshot(
+        windows: windows(),
+        topology: SpaceTopology(
+          spacesByID: [
+            10: SpaceTopologyDescriptor(id: 10, displayID: "display", type: .normal),
+            11: SpaceTopologyDescriptor(id: 11, displayID: "display", type: .normal),
+            12: SpaceTopologyDescriptor(id: 12, displayID: "display", type: .fullscreen),
+          ],
+          visibleSpaceIDByDisplayID: ["display": visibleSpaceID],
+          spaceIDsByWindowID: memberships(),
+          displaysByID: [
+            "display": SpaceTopologyDisplay(
+              visibleFrame: displayBounds()
+            )
+          ]
+        )
+      )
+    },
+    windowSpaceMembership: memberships,
+    rulePlacement: rulePlacement,
+    ruleDisplayIDs: { ["display"] }
   )
 }
 

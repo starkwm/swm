@@ -123,6 +123,34 @@ struct WindowCommandHandlerTests {
       tiling.layoutPlan(for: layoutID(10)) == [1: CGRect(x: 0, y: 0, width: 1000, height: 800)])
   }
 
+  @Test("space: moves the window through the platform and retiles the Space it left")
+  func spaceMovesTheWindowThroughThePlatformAndRetilesTheSpaceItLeft() async {
+    var memberships: [CGWindowID: Set<UInt64>] = [1: [10], 2: [10]]
+    var moves = [CGWindowID: WindowSpaceTarget]()
+    let platform = makeFakePlatform(
+      windows: { [window(id: 1), window(id: 2)] },
+      memberships: { memberships }
+    )
+    platform.windowSpaceMove = { windowID, target in
+      moves[windowID] = target
+      memberships[windowID] = [11]
+      return 11
+    }
+    let tiling = Tiling(platform: platform.platform())
+    tiling.initialize()
+    tiling.setLayout(.master, for: 10)
+    let windows = Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil)
+    windows.windowsByID[2] = Window(id: 2)
+    let handler = WindowCommandHandler(windows: windows, tiling: tiling)
+
+    let response = await handler.dispatch(id: "space", command: .space(.id(2), .next))
+
+    #expect(response == .acknowledged(id: "space"))
+    #expect(moves == [2: .next])
+    #expect(
+      tiling.layoutPlan(for: layoutID(10)) == [1: CGRect(x: 0, y: 0, width: 1000, height: 800)])
+  }
+
   private func handler(
     reconciler: WindowFrameReconciler? = nil
   ) -> WindowCommandHandler {
