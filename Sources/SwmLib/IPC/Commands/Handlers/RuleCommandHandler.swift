@@ -9,7 +9,12 @@ struct RuleCommandHandler {
       let staging = reload?.staging(for: request)
       switch command {
       case .add(let arguments):
-        let rule = try WindowRule.parse(arguments: arguments)
+        let rule: WindowRule
+        do {
+          rule = try WindowRule.parse(arguments: arguments)
+        } catch let error as WindowRuleError {
+          throw IPCCommandError.invalidRequest(error.message)
+        }
         if let staging { try staging.addRule(rule) } else { try tiling.addRule(rule) }
       case .remove(let selector):
         if let staging {

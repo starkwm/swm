@@ -5,7 +5,7 @@ enum RuleDisplayTarget: Equatable {
   case uuid(UUID)
 
   init?(argument: String) {
-    if let index = CyclicTarget.oneBasedIndex(from: argument) {
+    if let index = Int(oneBasedIndex: argument) {
       self = .index(index)
     } else if let uuid = UUID(uuidString: argument) {
       self = .uuid(uuid)

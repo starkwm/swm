@@ -9,31 +9,32 @@ struct WindowRule: Encodable {
     var values = [String: String]()
     for argument in arguments {
       guard let item = KeyValueArgument(argument) else {
-        throw IPCCommandError.invalidRequest("invalid rule argument: \(argument)")
+        throw WindowRuleError(message: "invalid rule argument: \(argument)")
       }
       guard keys.contains(item.key), !item.inverted || invertibleKeys.contains(item.key) else {
         let accepted = keys.flatMap { invertibleKeys.contains($0) ? [$0, $0 + "!"] : [$0] }
-        throw IPCCommandError.invalidRequest(
-          "invalid rule argument: \(argument); expected key=value with one of "
+        throw WindowRuleError(
+          message:
+            "invalid rule argument: \(argument); expected key=value with one of "
             + accepted.joined(separator: ", ")
         )
       }
       guard values[item.key] == nil, values[item.key + "!"] == nil else {
-        throw IPCCommandError.invalidRequest("duplicate rule argument: \(item.key)")
+        throw WindowRuleError(message: "duplicate rule argument: \(item.key)")
       }
       values[item.rawKey] = item.value
     }
     if let manage = values["manage"], !["on", "off"].contains(manage) {
-      throw IPCCommandError.invalidRequest("invalid rule manage value: \(manage)")
+      throw WindowRuleError(message: "invalid rule manage value: \(manage)")
     }
     guard ["manage", "grid", "display", "space"].contains(where: { values[$0] != nil }) else {
-      throw IPCCommandError.invalidRequest("rule requires manage, grid, display, or space")
+      throw WindowRuleError(message: "rule requires manage, grid, display, or space")
     }
     guard values["display"] == nil || values["space"] == nil else {
-      throw IPCCommandError.invalidRequest("rule accepts display or space, not both")
+      throw WindowRuleError(message: "rule accepts display or space, not both")
     }
     if let label = values["label"], Int(label) != nil {
-      throw IPCCommandError.invalidRequest("rule label must not be an integer")
+      throw WindowRuleError(message: "rule label must not be an integer")
     }
     return try WindowRule(values: values)
   }
@@ -61,7 +62,7 @@ struct WindowRule: Encodable {
     self.manage = values["manage"].map { $0 == "on" }
     if let value = values["grid"] {
       guard let grid = WindowGrid(argument: value) else {
-        throw IPCCommandError.invalidRequest("invalid rule grid: \(value)")
+        throw WindowRuleError(message: "invalid rule grid: \(value)")
       }
       self.grid = grid
     } else {
@@ -69,7 +70,7 @@ struct WindowRule: Encodable {
     }
     if let value = values["display"] {
       guard let display = RuleDisplayTarget(argument: value) else {
-        throw IPCCommandError.invalidRequest("invalid rule display: \(value)")
+        throw WindowRuleError(message: "invalid rule display: \(value)")
       }
       self.display = display
     } else {
@@ -77,7 +78,7 @@ struct WindowRule: Encodable {
     }
     if let value = values["space"] {
       guard let space = Int(value), space > 0 else {
-        throw IPCCommandError.invalidRequest("invalid rule space: \(value)")
+        throw WindowRuleError(message: "invalid rule space: \(value)")
       }
       self.space = space
     } else {
@@ -89,7 +90,7 @@ struct WindowRule: Encodable {
       app = try Self.textFilter(key: "app", in: values)
       title = try Self.textFilter(key: "title", in: values)
     } catch {
-      throw IPCCommandError.invalidRequest("invalid rule regex: \(error.localizedDescription)")
+      throw WindowRuleError(message: "invalid rule regex: \(error.localizedDescription)")
     }
   }
 
