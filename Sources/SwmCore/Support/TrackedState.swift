@@ -32,3 +32,5 @@ package struct TrackedState<Value: Equatable>: Equatable, CustomStringConvertibl
     self.current = nil
   }
 }
+
+extension TrackedState: Sendable where Value: Sendable {}

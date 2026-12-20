@@ -1,7 +1,7 @@
 import CoreGraphics
 
 /// The state tiling decisions read and write.
-package struct TilingModel: Equatable {
+package struct TilingModel: Equatable, Sendable {
   package var windows = [CGWindowID: WindowRecord]()
 
   package var layouts = [TilingLayoutID: TilingLayoutState]()
