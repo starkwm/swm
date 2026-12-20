@@ -100,7 +100,8 @@ extension Tiling {
       }
       guard !placement.isEmpty else { continue }
       prepareForSynchronousMutation(for: window.id)
-      switch rulePlacement(placement, window.id, destinationLayoutID) {
+      let settings = model.spaceSettings.settings(for: destinationLayoutID.spaceID)
+      switch rulePlacement(placement, window.id, destinationLayoutID, settings) {
       case .deferred:
         continue
       case .applied, .failed:

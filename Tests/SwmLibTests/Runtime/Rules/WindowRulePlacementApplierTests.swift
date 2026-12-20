@@ -50,13 +50,13 @@ struct WindowRulePlacementTests {
   func placementAfterDisplayReturns() throws {
     let windows = Windows(workspace: Workspace(), focusedWindowID: nil)
     windows.windowsByID[1] = Window(id: 1)
-    let spaces = Spaces(activeSpaceID: 10)
-    spaces.setPadding(SpacePadding(top: 20, bottom: 0, left: 0, right: 0), for: 11)
+    var settings = SpaceSettings.defaults
+    settings.padding = SpacePadding(top: 20, bottom: 0, left: 0, right: 0)
     let source = CGRect(x: 0, y: 0, width: 1000, height: 800)
     var displays = [String: CGRect]()
     var applied = [CGRect]()
     let applier = WindowRulePlacementApplier(
-      windows: windows, spaces: spaces,
+      windows: windows,
       source: { _ in (source, source) },
       targetBounds: { displays[$0] },
       setFrame: { _, frame, _ in
@@ -67,11 +67,13 @@ struct WindowRulePlacementTests {
     let grid = try #require(WindowGrid(argument: "1:1:0:0:1:1"))
     let placement = WindowRulePlacement(grid: grid, display: .index(2))
     let destination = layoutID(11, displayID: "right")
-    #expect(applier.apply(placement, to: 1, destination: destination) == .deferred)
+    #expect(
+      applier.apply(placement, to: 1, destination: destination, settings: settings) == .deferred)
     #expect(applied.isEmpty)
 
     displays["right"] = CGRect(x: 1000, y: -100, width: 800, height: 600)
-    #expect(applier.apply(placement, to: 1, destination: destination) == .applied)
+    #expect(
+      applier.apply(placement, to: 1, destination: destination, settings: settings) == .applied)
     #expect(applied == [CGRect(x: 1000, y: -80, width: 800, height: 580)])
   }
 

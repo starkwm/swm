@@ -8,8 +8,8 @@ extension Tiling {
       suspendTopology()
       return
     }
-    if let activeSpaceID = snapshot.topology?.activeSpaceID {
-      spaces.restoreActiveSpace(activeSpaceID)
+    if let activeSpaceID = snapshot.topology?.activeSpaceID, model.activeSpace.current == nil {
+      model.activeSpace.update(to: activeSpaceID)
     }
     var windows = snapshot.windows.sorted { $0.id < $1.id }
     var liveIDs = Set(windows.map(\.id))
@@ -39,7 +39,7 @@ extension Tiling {
       return
     }
     for windowID in placedWindowIDs { model.windows[windowID]?.layoutID = nil }
-    spaces.retainSettings(for: Set(topology.spacesByID.keys))
+    model.spaceSettings.retain(for: Set(topology.spacesByID.keys))
     let availableLayoutIDs = topology.layoutIDs
     let previousLayoutsByID = model.layouts
     let resolvedSpaceIDs = Set(availableLayoutIDs.map(\.spaceID))

@@ -69,7 +69,7 @@ public final class Events: Sendable {
 
     case .space(let event):
       SpaceLifecycleHandler(
-        spaces: dependencies.spaces,
+
         windows: dependencies.windows,
         tiling: dependencies.tiling
       ).handle(event)

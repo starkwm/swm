@@ -229,9 +229,6 @@ struct TilingTests {
   @Test("reconcile: preserves layouts through unavailable topology and recovers by polling")
   func reconcilePreservesLayoutsThroughUnavailableTopologyAndRecoversByPolling() async throws {
     let spaces = Spaces(activeSpaceID: 10)
-    spaces.setPadding(SpacePadding(top: 10, bottom: 20, left: 30, right: 40), for: 10)
-    spaces.setGap(14, for: 10)
-    let settings = spaces.settings(for: 10)
     var candidates = [window(id: 1), window(id: 2), window(id: 3)]
     let complete = SpaceTopology(
       spacesByID: [10: SpaceTopologyDescriptor(id: 10, displayID: "display", type: .normal)],
@@ -250,11 +247,17 @@ struct TilingTests {
       spaces: spaces,
       frameReconciler: reconciler,
       windowSpaceMembership: { complete.spaceIDsByWindowID },
-      rulePlacement: { _, _, _ in
+      rulePlacement: { _, _, _, _ in
         placements += 1
         return .applied
       }
     )
+    tiling.model.spaceSettings.setPadding(
+      SpacePadding(top: 10, bottom: 20, left: 30, right: 40),
+      for: 10
+    )
+    tiling.model.spaceSettings.setGap(14, for: 10)
+    let settings = tiling.model.spaceSettings.settings(for: 10)
     tiling.initialize()
     #expect(tiling.setLayout(.master, for: 10))
     #expect(tiling.swapWindowInOrder(1, in: .next))
@@ -275,12 +278,11 @@ struct TilingTests {
     tiling.reconcileAndReflowVisibleSpaces()
     #expect(!reconciler.isAnimating(1))
     let stoppedWrites = app.writeCount
-    #expect(spaces.settings(for: 10) == settings)
+    #expect(tiling.model.spaceSettings.settings(for: 10) == settings)
     #expect(tiling.layoutPlan(for: layoutID(10)) == nil)
     try tiling.addRule(WindowRule.parse(arguments: ["grid=2:1:1:0:1:1"]))
     let handler = ConfigCommandHandler(
       windows: Windows(workspace: Workspace(), focusedWindowID: nil),
-      spaces: spaces,
       tiling: tiling
     )
     let response = handler.dispatch(
@@ -288,18 +290,18 @@ struct TilingTests {
       command: .gap(scope: .currentSpace, .absolute(20))
     )
     #expect(response.ok)
-    #expect(spaces.settings(for: 10).gap == 20)
+    #expect(tiling.model.spaceSettings.settings(for: 10).gap == 20)
     tiling.setMasterPlacementForAllSpaces(.left)
     #expect(reconciler.isIdle)
     #expect(app.writeCount == stoppedWrites)
     #expect(placements == 0)
-    spaces.setGap(14, for: 10)
+    tiling.model.spaceSettings.setGap(14, for: 10)
     reconciler.animationDuration = 0
     app.setFrame(.zero, for: 2)
     topology = complete
     try await waitForAnimation { app.frame(for: 2) == expectedFrame }
     #expect(tiling.layoutPlan(for: layoutID(10)) == plan)
-    #expect(spaces.settings(for: 10) == settings)
+    #expect(tiling.model.spaceSettings.settings(for: 10) == settings)
     #expect(placements == 1)
     #expect(tiling.cycledWindowID(from: 1, in: .next) == 2)
     candidates.append(window(id: 4))
@@ -323,7 +325,7 @@ struct TilingTests {
     )
     tiling.reconcile()
     #expect(tiling.layoutPlan(for: layoutID(10)) == nil)
-    #expect(spaces.settings(for: 10) == .defaults)
+    #expect(tiling.model.spaceSettings.settings(for: 10) == .defaults)
   }
 
   @Test("reconcile: retains pending window relationships after a placement's topology read fails")
@@ -350,7 +352,7 @@ struct TilingTests {
         )
       },
       spaces: Spaces(activeSpaceID: 10),
-      rulePlacement: { _, id, _ in
+      rulePlacement: { _, id, _, _ in
         available = false
         memberships[id] = []
         return .applied
@@ -485,7 +487,7 @@ struct TilingTests {
     var placements = 0
     let tiling = makeTiling(
       frameReconciler: reconciler,
-      rulePlacement: { _, _, _ in
+      rulePlacement: { _, _, _, _ in
         placements += 1
         return .applied
       }
@@ -757,7 +759,7 @@ struct TilingTests {
     let tiling = makeTiling(
       windows: { candidates },
       memberships: { [1: [10]] },
-      rulePlacement: { placement, _, _ in
+      rulePlacement: { placement, _, _, _ in
         placements.append(placement)
         return .applied
       }
@@ -791,7 +793,7 @@ struct TilingTests {
   @Test("reconcile: defers grids until floating and transfers tiled windows")
   func reconcileDefersGridsUntilFloatingAndTransfersTiledWindows() throws {
     var placements = [WindowRulePlacement]()
-    let tiling = makeTiling(rulePlacement: { placement, _, _ in
+    let tiling = makeTiling(rulePlacement: { placement, _, _, _ in
       placements.append(placement)
       return .applied
     })
@@ -818,7 +820,7 @@ struct TilingTests {
     transition: String
   ) throws {
     var placements = [WindowRulePlacement]()
-    let tiling = makeTiling(rulePlacement: { placement, _, _ in
+    let tiling = makeTiling(rulePlacement: { placement, _, _, _ in
       placements.append(placement)
       return .applied
     })
@@ -842,7 +844,7 @@ struct TilingTests {
   func reconcileRetriesDeferredPlacementAndStopsAfterFailure() throws {
     var attempts = 0
     var result = WindowRulePlacementResult.deferred
-    let tiling = makeTiling(rulePlacement: { _, _, _ in
+    let tiling = makeTiling(rulePlacement: { _, _, _, _ in
       attempts += 1
       return result
     })
@@ -865,7 +867,7 @@ struct TilingTests {
     let tiling = makeTiling(
       windows: { candidates },
       memberships: { [1: membership] },
-      rulePlacement: { _, _, _ in
+      rulePlacement: { _, _, _, _ in
         calls += 1
         return .applied
       }
@@ -976,7 +978,7 @@ struct TilingTests {
         )
       },
       spaces: Spaces(activeSpaceID: nil),
-      rulePlacement: { placement, id, destination in
+      rulePlacement: { placement, id, destination, _ in
         if id == 1 {
           #expect(destination == layoutID(11, displayID: "right"))
           placements.append(placement)
@@ -1022,7 +1024,7 @@ struct TilingTests {
   @Test("reconcile: defers a previous grid after transfer to a tiled layout")
   func reconcileDefersAPreviousGridAfterTransferToATiledLayout() throws {
     var placements = [WindowRulePlacement]()
-    let tiling = makeTiling(rulePlacement: { placement, _, _ in
+    let tiling = makeTiling(rulePlacement: { placement, _, _, _ in
       placements.append(placement)
       return .applied
     })
@@ -1119,7 +1121,7 @@ struct TilingTests {
       windows: [window(id: 1), window(id: 2)],
       memberships: [1: [10], 2: [10]],
       frameReconciler: reconciler,
-      rulePlacement: { _, id, _ in
+      rulePlacement: { _, id, _, _ in
         #expect(!reconciler.isAnimating(id))
         placed = true
         return .applied
@@ -2027,8 +2029,6 @@ struct TilingTests {
     windowIDs: [CGWindowID]
   ) {
     let spaces = Spaces(activeSpaceID: nil)
-    spaces.setPadding(SpacePadding(top: 10, bottom: 20, left: 30, right: 40), for: 10)
-    spaces.setGap(50, for: 10)
     let tiling = makeTestTiling(
       spaces: spaces,
       windows: windowIDs.map { window(id: $0) },
@@ -2045,6 +2045,11 @@ struct TilingTests {
         ]
       )
     )
+    tiling.model.spaceSettings.setPadding(
+      SpacePadding(top: 10, bottom: 20, left: 30, right: 40),
+      for: 10
+    )
+    tiling.model.spaceSettings.setGap(50, for: 10)
     tiling.initialize()
     #expect(tiling.setLayout(selection, for: 10))
     let expected = Dictionary(
@@ -2115,7 +2120,7 @@ private func makeSpaceRuleTiling(
     },
     spaces: Spaces(activeSpaceID: nil),
     windowSpaceMembership: memberships,
-    rulePlacement: { _, _, _ in .applied },
+    rulePlacement: { _, _, _, _ in .applied },
     ruleDisplayIDs: { ["display"] },
     ruleSpaceIDs: spaceIDs,
     ruleSpaceMove: move

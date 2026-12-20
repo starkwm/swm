@@ -9,7 +9,6 @@ import Testing
 struct ConfigCommandHandlerTests {
   @Test("dispatch: selects layout geometry", arguments: LayoutSelection.allCases)
   func dispatchSelectsLayoutGeometry(selection: LayoutSelection) {
-    let spaces = Spaces(activeSpaceID: nil)
     let tiling = makeTiling(
       windows: [window(id: 1), window(id: 2), window(id: 3), window(id: 4)],
       memberships: [1: [10], 2: [10], 3: [10], 4: [10]]
@@ -17,7 +16,6 @@ struct ConfigCommandHandlerTests {
     tiling.initialize()
     let handler = ConfigCommandHandler(
       windows: Windows(workspace: Workspace(), focusedWindowID: nil),
-      spaces: spaces,
       tiling: tiling
     )
     let response = handler.dispatch(id: "request-id", command: .layout(scope: .global, selection))
@@ -37,20 +35,22 @@ struct ConfigCommandHandlerTests {
   @Test("dispatch: gap updates defaults and overrides")
   func dispatchGapUpdatesDefaultsAndOverrides() {
     let spaces = Spaces(activeSpaceID: nil)
-    spaces.setGap(5, for: 1)
-    let handler = handler(spaces: spaces)
+    let tiling = makeTestTiling(spaces: spaces)
+    tiling.model.spaceSettings.setGap(5, for: 1)
+    let handler = handler(spaces: spaces, tiling: tiling)
 
     let response = handler.dispatch(id: "request-id", command: .gap(scope: .global, .absolute(12)))
 
     #expect(response.ok)
-    #expect(spaces.settings(for: 1).gap == 12)
-    #expect(spaces.settings(for: 2).gap == 12)
+    #expect(tiling.model.spaceSettings.settings(for: 1).gap == 12)
+    #expect(tiling.model.spaceSettings.settings(for: 2).gap == 12)
   }
 
   @Test("dispatch: adjusts global gap, padding, and master ratio and applies them to every Space")
   func dispatchAdjustsGlobalGapPaddingAndMasterRatioAndAppliesThemToEverySpace() {
     let spaces = Spaces(activeSpaceID: nil)
-    let handler = handler(spaces: spaces)
+    let tiling = makeTestTiling(spaces: spaces)
+    let handler = handler(spaces: spaces, tiling: tiling)
     #expect(handler.dispatch(id: "request-id", command: .gap(scope: .global, .absolute(6))).ok)
     #expect(
       handler.dispatch(
@@ -64,8 +64,9 @@ struct ConfigCommandHandlerTests {
         )
       ).ok
     )
-    spaces.setGap(20, for: 1)
-    spaces.setPadding(SpacePadding(top: 30, bottom: 2, left: 30, right: 4), for: 1)
+    tiling.model.spaceSettings.setGap(20, for: 1)
+    tiling.model.spaceSettings.setPadding(
+      SpacePadding(top: 30, bottom: 2, left: 30, right: 4), for: 1)
 
     #expect(handler.dispatch(id: "request-id", command: .gap(scope: .global, .relative(2))).ok)
     #expect(
@@ -78,9 +79,13 @@ struct ConfigCommandHandlerTests {
       handler.dispatch(id: "request-id", command: .masterRatio(scope: .global, .relative(0.1))).ok
     )
 
-    #expect(spaces.settings(for: 1).gap == 8)
-    #expect(spaces.settings(for: 1).padding == SpacePadding(top: 0, bottom: 2, left: 30, right: 4))
-    #expect(spaces.settings(for: 2).padding == SpacePadding(top: 0, bottom: 0, left: 4, right: 0))
+    #expect(tiling.model.spaceSettings.settings(for: 1).gap == 8)
+    #expect(
+      tiling.model.spaceSettings.settings(for: 1).padding
+        == SpacePadding(top: 0, bottom: 2, left: 30, right: 4))
+    #expect(
+      tiling.model.spaceSettings.settings(for: 2).padding
+        == SpacePadding(top: 0, bottom: 0, left: 4, right: 0))
     #expect(handler.dispatch(id: "request-id", command: .gap(scope: .global, nil)).message == "8")
     #expect(
       handler.dispatch(id: "request-id", command: .masterRatio(scope: .global, nil)).message
@@ -92,7 +97,7 @@ struct ConfigCommandHandlerTests {
     )
     let overflow = handler.dispatch(id: "request-id", command: .gap(scope: .global, .relative(1)))
     #expect(overflow.message == "config gap adjustment overflows integer range")
-    #expect(spaces.settings(for: 1).gap == Int.max)
+    #expect(tiling.model.spaceSettings.settings(for: 1).gap == Int.max)
   }
 
   @Test("dispatch: applies master controls and split preservation to geometry")
@@ -155,8 +160,10 @@ struct ConfigCommandHandlerTests {
   @Test("dispatch: padding updates defaults and preserves other override sides")
   func dispatchPaddingUpdatesDefaultsAndPreservesOtherOverrideSides() {
     let spaces = Spaces(activeSpaceID: nil)
-    spaces.setPadding(SpacePadding(top: 1, bottom: 2, left: 3, right: 4), for: 1)
-    let handler = handler(spaces: spaces)
+    let tiling = makeTestTiling(spaces: spaces)
+    tiling.model.spaceSettings.setPadding(
+      SpacePadding(top: 1, bottom: 2, left: 3, right: 4), for: 1)
+    let handler = handler(spaces: spaces, tiling: tiling)
 
     let response = handler.dispatch(
       id: "request-id",
@@ -170,8 +177,12 @@ struct ConfigCommandHandlerTests {
     )
 
     #expect(response.ok)
-    #expect(spaces.settings(for: 1).padding == SpacePadding(top: 10, bottom: 2, left: 3, right: 0))
-    #expect(spaces.settings(for: 2).padding == SpacePadding(top: 10, bottom: 0, left: 0, right: 0))
+    #expect(
+      tiling.model.spaceSettings.settings(for: 1).padding
+        == SpacePadding(top: 10, bottom: 2, left: 3, right: 0))
+    #expect(
+      tiling.model.spaceSettings.settings(for: 2).padding
+        == SpacePadding(top: 10, bottom: 0, left: 0, right: 0))
   }
 
   @Test(
@@ -195,11 +206,9 @@ struct ConfigCommandHandlerTests {
 
   @Test("dispatch: applies animation duration and preserves it after invalid requests")
   func dispatchAppliesAnimationDurationAndPreservesItAfterInvalidRequests() {
-    let spaces = Spaces(activeSpaceID: nil)
     let reconciler = makeTestReconciler(AnimationTestApp(processID: 1))
     let handler = ConfigCommandHandler(
       windows: Windows(workspace: Workspace(), focusedWindowID: nil),
-      spaces: spaces,
       tiling: makeTiling(frameReconciler: reconciler)
     )
     for duration in [0.0, 0.18, 1.0] {
@@ -216,11 +225,9 @@ struct ConfigCommandHandlerTests {
 
   @Test("dispatch: validates and applies animation easing")
   func dispatchValidatesAndAppliesAnimationEasing() {
-    let spaces = Spaces(activeSpaceID: nil)
     let reconciler = makeTestReconciler(AnimationTestApp(processID: 1))
     let handler = ConfigCommandHandler(
       windows: Windows(workspace: Workspace(), focusedWindowID: nil),
-      spaces: spaces,
       tiling: makeTiling(frameReconciler: reconciler)
     )
     for easing in AnimationEasing.allCases {
@@ -266,7 +273,8 @@ struct ConfigCommandHandlerTests {
   @Test("dispatch: applies absolute and relative padding with clamping to the active Space")
   func dispatchAppliesAbsoluteAndRelativePaddingWithClampingToTheActiveSpace() {
     let spaces = Spaces(activeSpaceID: 42)
-    let handler = handler(spaces: spaces)
+    let tiling = makeTestTiling(spaces: spaces)
+    let handler = handler(spaces: spaces, tiling: tiling)
     let all20 = PaddingSide.allCases.map { PaddingSideChange(side: $0, change: .absolute(20)) }
     #expect(handler.dispatch(id: "request-id", command: .padding(scope: .currentSpace, all20)).ok)
     #expect(
@@ -282,7 +290,8 @@ struct ConfigCommandHandlerTests {
       ).ok
     )
     #expect(
-      spaces.settings(for: 42).padding == SpacePadding(top: 30, bottom: 20, left: 15, right: 20)
+      tiling.model.spaceSettings.settings(for: 42).padding
+        == SpacePadding(top: 30, bottom: 20, left: 15, right: 20)
     )
     #expect(
       handler.dispatch(
@@ -297,7 +306,8 @@ struct ConfigCommandHandlerTests {
       ).ok
     )
     #expect(
-      spaces.settings(for: 42).padding == SpacePadding(top: 0, bottom: 20, left: 17, right: 20)
+      tiling.model.spaceSettings.settings(for: 42).padding
+        == SpacePadding(top: 0, bottom: 20, left: 17, right: 20)
     )
     let allMinus30 = PaddingSide.allCases.map {
       PaddingSideChange(side: $0, change: .relative(-30))
@@ -305,14 +315,15 @@ struct ConfigCommandHandlerTests {
     #expect(
       handler.dispatch(id: "request-id", command: .padding(scope: .currentSpace, allMinus30)).ok
     )
-    #expect(spaces.settings(for: 42).padding == .zero)
-    #expect(spaces.settings(for: 43) == .defaults)
+    #expect(tiling.model.spaceSettings.settings(for: 42).padding == .zero)
+    #expect(tiling.model.spaceSettings.settings(for: 43) == .defaults)
   }
 
   @Test("dispatch: applies absolute and relative gaps only to the active Space")
   func dispatchAppliesAbsoluteAndRelativeGapsOnlyToTheActiveSpace() {
     let spaces = Spaces(activeSpaceID: 42)
-    let handler = handler(spaces: spaces)
+    let tiling = makeTestTiling(spaces: spaces)
+    let handler = handler(spaces: spaces, tiling: tiling)
     #expect(
       handler.dispatch(id: "request-id", command: .gap(scope: .currentSpace, .absolute(0))).ok)
     let relative = handler.dispatch(
@@ -320,16 +331,16 @@ struct ConfigCommandHandlerTests {
       command: .gap(scope: .currentSpace, .relative(10))
     )
     #expect(relative.ok && relative.message.isEmpty)
-    #expect(spaces.settings(for: 42).gap == 10)
+    #expect(tiling.model.spaceSettings.settings(for: 42).gap == 10)
     #expect(
       handler.dispatch(id: "request-id", command: .gap(scope: .currentSpace, .absolute(-1))).ok
     )
-    #expect(spaces.settings(for: 42).gap == 0)
+    #expect(tiling.model.spaceSettings.settings(for: 42).gap == 0)
     #expect(
       handler.dispatch(id: "request-id", command: .gap(scope: .currentSpace, .relative(-10))).ok
     )
-    #expect(spaces.settings(for: 42).gap == 0)
-    #expect(spaces.settings(for: 43) == .defaults)
+    #expect(tiling.model.spaceSettings.settings(for: 42).gap == 0)
+    #expect(tiling.model.spaceSettings.settings(for: 43) == .defaults)
   }
 
   @Test("dispatch: updates Space layout controls")
@@ -438,12 +449,11 @@ struct ConfigCommandHandlerTests {
 
   @Test("dispatch: reports the selected Space's values for settings given without a value")
   func dispatchReportsTheSelectedSpacesValuesForSettingsGivenWithoutAValue() {
-    let spaces = Spaces(activeSpaceID: 10)
     let tiling = makeTiling()
+    tiling.activeSpaceDidChange(to: 10)
     tiling.initialize()
     let handler = ConfigCommandHandler(
       windows: Windows(workspace: Workspace(), focusedWindowID: nil),
-      spaces: spaces,
       tiling: tiling,
       spaceIDProvider: { [10, 11] }
     )
@@ -506,25 +516,27 @@ struct ConfigCommandHandlerTests {
     existingOverride: Bool
   ) {
     let spaces = Spaces(activeSpaceID: 42)
-    spaces.updateAllSettings { settings in
+    let tiling = makeTestTiling(spaces: spaces)
+    tiling.model.spaceSettings.updateAll { settings in
       settings.gap = Int.max
       settings.padding = SpacePadding(top: Int.max, bottom: Int.max, left: Int.max, right: Int.max)
     }
-    if existingOverride { spaces.setGap(Int.max, for: 42) }
-    let handler = handler(spaces: spaces)
-    let previous = spaces.settings(for: 42)
+    if existingOverride { tiling.model.spaceSettings.setGap(Int.max, for: 42) }
+    let handler = handler(spaces: spaces, tiling: tiling)
+    let previous = tiling.model.spaceSettings.settings(for: 42)
     let response = handler.dispatch(id: "request-id", command: command)
     #expect(!response.ok)
     #expect(response.errorCode == .invalidRequest)
     #expect(response.message == "space \(setting) adjustment overflows integer range")
-    #expect(spaces.settings(for: 42) == previous)
-    #expect(spaces.settings(for: 43) == previous)
+    #expect(tiling.model.spaceSettings.settings(for: 42) == previous)
+    #expect(tiling.model.spaceSettings.settings(for: 43) == previous)
   }
 
   @Test("dispatch: accepts integer extremes without overflowing intermediate adjustments")
   func dispatchAcceptsIntegerExtremesWithoutOverflowingIntermediateAdjustments() {
     let spaces = Spaces(activeSpaceID: 42)
-    let handler = handler(spaces: spaces)
+    let tiling = makeTestTiling(spaces: spaces)
+    let handler = handler(spaces: spaces, tiling: tiling)
     #expect(
       handler.dispatch(
         id: "request-id",
@@ -549,7 +561,7 @@ struct ConfigCommandHandlerTests {
       ).ok
     )
     #expect(
-      spaces.settings(for: 42).padding
+      tiling.model.spaceSettings.settings(for: 42).padding
         == SpacePadding(top: 0, bottom: Int.max - 1, left: Int.max, right: 0)
     )
     #expect(
@@ -558,21 +570,21 @@ struct ConfigCommandHandlerTests {
     #expect(
       handler.dispatch(id: "request-id", command: .gap(scope: .currentSpace, .relative(Int.min))).ok
     )
-    #expect(spaces.settings(for: 42).gap == 0)
+    #expect(tiling.model.spaceSettings.settings(for: 42).gap == 0)
     #expect(
       handler.dispatch(id: "request-id", command: .gap(scope: .currentSpace, .relative(Int.max))).ok
     )
-    #expect(spaces.settings(for: 42).gap == Int.max)
-    #expect(spaces.settings(for: 43) == .defaults)
+    #expect(tiling.model.spaceSettings.settings(for: 42).gap == Int.max)
+    #expect(tiling.model.spaceSettings.settings(for: 43) == .defaults)
   }
 
   @Test("dispatch: updates a selected space by index")
   func dispatchUpdatesASelectedSpaceByIndex() {
     let spaces = Spaces(activeSpaceID: 1)
+    let tiling = makeTestTiling(spaces: spaces)
     let handler = ConfigCommandHandler(
       windows: Windows(workspace: Workspace(), focusedWindowID: nil),
-      spaces: spaces,
-      tiling: makeTestTiling(spaces: spaces),
+      tiling: tiling,
       spaceIDProvider: { [1, 2] }
     )
 
@@ -580,8 +592,8 @@ struct ConfigCommandHandlerTests {
       id: "request-id", command: .gap(scope: .space(2), .absolute(10)))
 
     #expect(response.ok)
-    #expect(spaces.settings(for: 1).gap == 0)
-    #expect(spaces.settings(for: 2).gap == 10)
+    #expect(tiling.model.spaceSettings.settings(for: 1).gap == 0)
+    #expect(tiling.model.spaceSettings.settings(for: 2).gap == 10)
   }
 
   @Test("dispatch: rejects invalid space indexes")
@@ -589,7 +601,6 @@ struct ConfigCommandHandlerTests {
     let spaces = Spaces(activeSpaceID: 1)
     let handler = ConfigCommandHandler(
       windows: Windows(workspace: Workspace(), focusedWindowID: nil),
-      spaces: spaces,
       tiling: makeTestTiling(spaces: spaces),
       spaceIDProvider: { [1, 2] }
     )
@@ -642,10 +653,9 @@ struct ConfigCommandHandlerTests {
     tiling.initialize()
     let handler = ConfigCommandHandler(
       windows: Windows(workspace: Workspace(), focusedWindowID: nil),
-      spaces: spaces,
       tiling: tiling
     )
-    spaces.activeSpaceBecameUnavailable()
+    tiling.activeSpaceBecameUnavailable()
 
     let gap = handler.dispatch(id: "request-id", command: .gap(scope: .currentSpace, .absolute(10)))
     let layout = handler.dispatch(
@@ -658,7 +668,7 @@ struct ConfigCommandHandlerTests {
       #expect(response.errorCode == .invalidRequest)
       #expect(response.message == "no active space")
     }
-    #expect(spaces.settings(for: 11).gap == SpaceSettings.defaults.gap)
+    #expect(tiling.model.spaceSettings.settings(for: 11).gap == SpaceSettings.defaults.gap)
     #expect(tiling.layoutState(for: 11)?.selection == .float)
 
     readActiveSpaceID = 11
@@ -666,9 +676,9 @@ struct ConfigCommandHandlerTests {
       handler.dispatch(id: "request-id", command: .gap(scope: .currentSpace, .absolute(10))).ok
     )
     #expect(handler.dispatch(id: "request-id", command: .layout(scope: .currentSpace, .master)).ok)
-    #expect(spaces.settings(for: 11).gap == 10)
+    #expect(tiling.model.spaceSettings.settings(for: 11).gap == 10)
     #expect(tiling.layoutState(for: 11)?.selection == .master)
-    #expect(spaces.currentActiveSpaceID == 11)
+    #expect(tiling.model.activeSpace.current == 11)
   }
 
   private func layoutFixture(
@@ -697,7 +707,6 @@ struct ConfigCommandHandlerTests {
     tiling.initialize()
     let handler = ConfigCommandHandler(
       windows: Windows(workspace: Workspace(), focusedWindowID: nil),
-      spaces: spaces,
       tiling: tiling
     )
     return (tiling, handler)
@@ -707,11 +716,10 @@ struct ConfigCommandHandlerTests {
     TilingLayoutID(spaceID: spaceID, displayID: "display")
   }
 
-  private func handler(spaces: Spaces) -> ConfigCommandHandler {
+  private func handler(spaces: Spaces, tiling: Tiling? = nil) -> ConfigCommandHandler {
     ConfigCommandHandler(
       windows: Windows(workspace: Workspace(), focusedWindowID: nil),
-      spaces: spaces,
-      tiling: makeTestTiling(spaces: spaces)
+      tiling: tiling ?? makeTestTiling(spaces: spaces)
     )
   }
 }

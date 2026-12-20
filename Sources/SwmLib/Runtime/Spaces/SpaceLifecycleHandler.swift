@@ -1,7 +1,5 @@
 @MainActor
 struct SpaceLifecycleHandler {
-  let spaces: Spaces
-
   let windows: Windows
 
   let tiling: Tiling
@@ -11,9 +9,9 @@ struct SpaceLifecycleHandler {
     case .changed(let space):
       spaceChanged(with: space)
     case .unavailable:
-      spaces.activeSpaceBecameUnavailable()
+      tiling.activeSpaceBecameUnavailable()
       refresh()
-      log("space changed to an unavailable space \(spaces.activeSpace)", level: .warn)
+      log("space changed to an unavailable space \(tiling.model.activeSpace)", level: .warn)
     }
   }
 
@@ -25,10 +23,10 @@ struct SpaceLifecycleHandler {
   }
 
   private func spaceChanged(with space: Space) {
-    spaces.activeSpaceDidChange(to: space.id)
+    tiling.activeSpaceDidChange(to: space.id)
     refresh()
 
-    log("space changed \(space) \(spaces.activeSpace)")
+    log("space changed \(space) \(tiling.model.activeSpace)")
   }
 
   private func replayLostFocusedEvent() {

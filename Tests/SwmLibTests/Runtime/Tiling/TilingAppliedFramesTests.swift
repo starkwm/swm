@@ -192,10 +192,10 @@ enum FrameCommand: String, CaseIterable, Sendable, CustomTestStringConvertible {
     case .changeSplitRatio: return tiling.changeSplitRatio(.absolute(0.7), for: 10)
     case .changeSplitRatioForAllSpaces: tiling.changeSplitRatioForAllSpaces(.absolute(0.7))
     case .setGap:
-      tiling.spaces.setGap(10, for: 10)
+      tiling.model.spaceSettings.setGap(10, for: 10)
       tiling.reflow(spaceID: 10)
     case .setPaddingForAllSpaces:
-      tiling.spaces.updateAllSettings {
+      tiling.model.spaceSettings.updateAll {
         $0.padding = SpacePadding(top: 20, bottom: 20, left: 20, right: 20)
       }
       tiling.reflowVisibleSpaces()

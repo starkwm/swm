@@ -38,11 +38,12 @@ struct DaemonTests {
     let endpoint = try TestEndpoint()
     defer { endpoint.remove() }
     let spaces = Spaces(activeSpaceID: nil)
+    let tiling = makeTestTiling(spaces: spaces)
     let dispatcher = IPCCommandDispatcher(
       windows: Windows(workspace: Workspace()),
       spaces: spaces,
       displays: Displays(),
-      tiling: makeTestTiling(spaces: spaces)
+      tiling: tiling
     )
     let daemon = Daemon(path: endpoint.path, dispatch: dispatcher.dispatch)
     try daemon.run()
@@ -55,7 +56,7 @@ struct DaemonTests {
     }
     #expect(result.0)
     #expect(result.1.isEmpty)
-    #expect(spaces.settings(for: 42).gap == 17)
+    #expect(tiling.model.spaceSettings.settings(for: 42).gap == 17)
   }
 
   @Test("run: stages tagged rules over the client transport until the reload commits")

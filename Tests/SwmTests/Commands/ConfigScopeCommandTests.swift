@@ -94,7 +94,6 @@ struct ConfigScopeCommandTests {
     )
     let config = ConfigCommandHandler(
       windows: Windows(workspace: Workspace(), focusedWindowID: nil),
-      spaces: spaces,
       tiling: tiling,
       spaceIDProvider: { [10, 20] }
     )
@@ -117,11 +116,11 @@ struct ConfigScopeCommandTests {
     #expect(try send([]).message == "8")
     #expect(try send(["--space", "current"]).message == "10")
     #expect(try send(["--space", "2"]).message == "5")
-    #expect(spaces.settings(for: 30).gap == 8)
+    #expect(tiling.model.spaceSettings.settings(for: 30).gap == 8)
     #expect(!(try send(["--space", "3", "9"])).ok)
     #expect(try send(["+1"]).ok)
-    #expect(spaces.settings(for: 10).gap == 9)
-    #expect(spaces.settings(for: 20).gap == 9)
-    #expect(spaces.settings(for: 40).gap == 9)
+    #expect(tiling.model.spaceSettings.settings(for: 10).gap == 9)
+    #expect(tiling.model.spaceSettings.settings(for: 20).gap == 9)
+    #expect(tiling.model.spaceSettings.settings(for: 40).gap == 9)
   }
 }

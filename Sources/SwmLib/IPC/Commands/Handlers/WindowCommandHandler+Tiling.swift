@@ -21,7 +21,7 @@ extension WindowCommandHandler {
       let cycledWindowID = tiling.cycledWindowID(
         from: focusedWindowID,
         in: direction,
-        fallbackSpaceID: spaces.resolveActiveSpaceID()
+        fallbackSpaceID: tiling.resolveActiveSpaceID()
       ),
       let cycledWindow = windows.window(by: cycledWindowID)
     else {

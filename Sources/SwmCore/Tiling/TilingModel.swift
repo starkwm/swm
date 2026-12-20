@@ -31,7 +31,14 @@ package struct TilingModel: Equatable {
 
   package var factRetry = FactRetryState()
 
-  package init() {}
+  package var spaceSettings = SpaceSettingsStore()
+
+  /// The active Space, and the one active before it.
+  package var activeSpace: TrackedState<UInt64>
+
+  package init(activeSpaceID: UInt64? = nil) {
+    activeSpace = TrackedState(current: activeSpaceID)
+  }
 
   package var floatingOverrideWindowIDs: Set<CGWindowID> {
     Set(windows.filter(\.value.floatingOverride).keys)

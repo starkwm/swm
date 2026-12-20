@@ -3,20 +3,17 @@ import SwmCore
 @MainActor
 struct ConfigCommandHandler {
   private let windows: Windows
-  private let spaces: Spaces
   private let tiling: Tiling
   private let spaceIDProvider: () -> [UInt64]
 
   init(
     windows: Windows,
-    spaces: Spaces,
     tiling: Tiling,
     spaceIDProvider: @escaping () -> [UInt64] = {
       WindowServerClient.shared.allSpaceIDs()
     }
   ) {
     self.windows = windows
-    self.spaces = spaces
     self.tiling = tiling
     self.spaceIDProvider = spaceIDProvider
   }
@@ -197,10 +194,11 @@ struct ConfigCommandHandler {
   ) throws -> IPCResponse {
     guard let spaceID = try resolveSpaceID(for: scope) else {
       guard let change else {
-        return .success(id: id, message: String(spaces.defaultSettings.gap))
+        return .success(id: id, message: String(tiling.model.spaceSettings.defaults.gap))
       }
-      let gap = try change.applying(to: spaces.defaultSettings.gap, context: "config gap")
-      spaces.updateAllSettings { settings in
+      let gap = try change.applying(
+        to: tiling.model.spaceSettings.defaults.gap, context: "config gap")
+      tiling.model.spaceSettings.updateAll { settings in
         settings.gap = max(0, gap)
       }
       tiling.reflowVisibleSpaces()
@@ -208,10 +206,12 @@ struct ConfigCommandHandler {
     }
 
     guard let change else {
-      return .success(id: id, message: String(spaces.settings(for: spaceID).gap))
+      return .success(
+        id: id, message: String(tiling.model.spaceSettings.settings(for: spaceID).gap))
     }
-    let gap = try change.applying(to: spaces.settings(for: spaceID).gap, context: "space gap")
-    spaces.setGap(gap, for: spaceID)
+    let gap = try change.applying(
+      to: tiling.model.spaceSettings.settings(for: spaceID).gap, context: "space gap")
+    tiling.model.spaceSettings.setGap(gap, for: spaceID)
     tiling.reflow(spaceID: spaceID)
     return .acknowledged(id: id)
   }
@@ -223,14 +223,14 @@ struct ConfigCommandHandler {
   ) throws -> IPCResponse {
     guard let spaceID = try resolveSpaceID(for: scope) else {
       guard !changes.isEmpty else {
-        return .success(id: id, message: spaces.defaultSettings.padding.commandOptions)
+        return .success(id: id, message: tiling.model.spaceSettings.defaults.padding.commandOptions)
       }
       let padding = try PaddingSideChange.applying(
         changes,
-        to: spaces.defaultSettings.padding,
+        to: tiling.model.spaceSettings.defaults.padding,
         context: "config padding"
       )
-      spaces.updateAllSettings { settings in
+      tiling.model.spaceSettings.updateAll { settings in
         for change in changes {
           settings.padding[change.side] = padding[change.side]
         }
@@ -240,14 +240,15 @@ struct ConfigCommandHandler {
     }
 
     guard !changes.isEmpty else {
-      return .success(id: id, message: spaces.settings(for: spaceID).padding.commandOptions)
+      return .success(
+        id: id, message: tiling.model.spaceSettings.settings(for: spaceID).padding.commandOptions)
     }
     let padding = try PaddingSideChange.applying(
       changes,
-      to: spaces.settings(for: spaceID).padding,
+      to: tiling.model.spaceSettings.settings(for: spaceID).padding,
       context: "space padding"
     )
-    spaces.setPadding(padding, for: spaceID)
+    tiling.model.spaceSettings.setPadding(padding, for: spaceID)
     tiling.reflow(spaceID: spaceID)
     return .acknowledged(id: id)
   }
@@ -257,7 +258,7 @@ struct ConfigCommandHandler {
     case .global:
       return nil
     case .currentSpace:
-      guard let id = spaces.resolveActiveSpaceID() else {
+      guard let id = tiling.resolveActiveSpaceID() else {
         throw IPCCommandError.invalidRequest("no active space")
       }
       return id
