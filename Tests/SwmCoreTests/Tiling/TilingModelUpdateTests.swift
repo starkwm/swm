@@ -45,6 +45,7 @@ struct TilingModelUpdateTests {
   @Test("reconcile: a request while one is pending joins it")
   func reconcileARequestWhileOneIsPendingJoinsIt() {
     var model = TilingModel.tiling([1, 2], selection: .master)
+    model.scheduledTimers = [.membershipPoll]
     let snapshot = TilingSnapshot(
       windows: [window(id: 1), window(id: 2)], topology: model.topology)
 
@@ -117,5 +118,70 @@ struct TilingModelUpdateTests {
     #expect(
       model.update(.command(.changeDwindleSplitRatio(.absolute(0.3), 1))).result == .splitRatio(0.3)
     )
+  }
+
+  @Test("membership polling: runs only while a layout other than float is in use")
+  func membershipPollingRunsOnlyWhileALayoutOtherThanFloatIsInUse() {
+    var model = TilingModel.tiling([1, 2])
+
+    let floating = model.update(.command(.reflow(spaceID: nil))).effects
+    let tiled = model.update(.command(.setLayout(.master, spaceID: 10))).effects
+    let fired = model.update(.timerFired(.membershipPoll)).effects
+    let floated = model.update(.command(.setLayout(.float, spaceID: nil))).effects
+
+    #expect(floating.isEmpty)
+    #expect(tiled.last == .schedule(.membershipPoll, after: .milliseconds(250)))
+    #expect(fired == [.readMembership, .schedule(.membershipPoll, after: .milliseconds(250))])
+    #expect(floated.contains(.cancel(.membershipPoll)))
+    #expect(!model.scheduledTimers.contains(.membershipPoll))
+  }
+
+  @Test("membershipRead: reconciles when a window changed Spaces")
+  func membershipReadReconcilesWhenAWindowChangedSpaces() {
+    var model = TilingModel.tiling([1, 2])
+
+    let unchanged = model.update(.membershipRead([1: [10], 2: [10]])).effects
+    let changed = model.update(.membershipRead([1: [11], 2: [10]])).effects
+
+    #expect(unchanged.isEmpty)
+    #expect(
+      changed == [
+        .logWindow("window space membership changed", 1), .readSnapshot(ruleTargets: false),
+      ]
+    )
+    #expect(model.pendingReconcile?.followUps == [.reflowVisibleSpaces])
+  }
+
+  @Test("factsRead: reconciles once a window's Accessibility facts recover")
+  func factsReadReconcilesOnceAWindowsAccessibilityFactsRecover() {
+    var model = TilingModel.tiling([1, 2])
+    model.windows[1]?.factsUnavailable = true
+
+    let due = model.update(.membershipRead([1: [10], 2: [10]])).effects
+    let still = model.update(.factsRead(stillUnavailable: [1], checked: [1])).effects
+    let recovered = model.update(.factsRead(stillUnavailable: [], checked: [1])).effects
+
+    #expect(due == [.readFacts([1])])
+    #expect(still.isEmpty)
+    #expect(
+      recovered == [
+        .log("window accessibility facts available id: 1", level: .debug),
+        .readSnapshot(ruleTargets: false),
+      ]
+    )
+  }
+
+  @Test("scheduled reconcile: coalesces window events and yields to a direct reconcile")
+  func scheduledReconcileCoalescesWindowEventsAndYieldsToADirectReconcile() {
+    var model = TilingModel.tiling([1, 2])
+
+    let first = model.update(.windowFrameChanged(1)).effects
+    let second = model.update(.windowFrameChanged(2)).effects
+    let direct = model.update(.command(.reconcile(reflow: true))).effects
+
+    #expect(first == [.schedule(.reconcile, after: .zero)])
+    #expect(second.isEmpty)
+    #expect(direct == [.cancel(.reconcile), .readSnapshot(ruleTargets: false)])
+    #expect(model.update(.timerFired(.reconcile)).effects.isEmpty)
   }
 }

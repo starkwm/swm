@@ -73,9 +73,27 @@ package enum TilingInput: Equatable {
   /// A `.moveToSpace` effect finished, whether or not the window moved.
   case spaceMoveFinished(CGWindowID)
 
+  case timerFired(TilingTimer)
+
+  /// The answer to a `.readMembership` effect: the Spaces that hold each window.
+  case membershipRead([CGWindowID: Set<UInt64>])
+
+  /// The answer to a `.readFacts` effect: the `checked` windows that still lack facts.
+  case factsRead(stillUnavailable: Set<CGWindowID>, checked: Set<CGWindowID>)
+
   case activeSpaceChanged(UInt64)
 
   case activeSpaceUnavailable
+}
+
+/// A delay the model waits on. The shell owns the clock and reports firings as inputs.
+package enum TilingTimer: Hashable {
+  /// Coalesces reconcile requests from window events into one on the next run-loop turn.
+  case reconcile
+
+  /// Polls Space membership while an automatic layout is in use, since macOS sends no event
+  /// when a window moves between Spaces.
+  case membershipPoll
 }
 
 /// What a command did.

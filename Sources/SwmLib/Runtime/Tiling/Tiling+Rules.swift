@@ -25,7 +25,6 @@ extension Tiling {
       }
       guard let self, !Task.isCancelled else { return }
       ruleSpaceMoveTasks.removeValue(forKey: windowID)
-      cancelScheduledReconcile()
       send(.spaceMoveFinished(windowID))
     }
   }

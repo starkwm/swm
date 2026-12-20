@@ -12,26 +12,28 @@ extension Tiling {
   }
 
   func reconcileAndReflowVisibleSpaces() {
-    cancelScheduledReconcile()
     send(.reconcile(reflow: true))
   }
 
-  func cancelScheduledReconcile() {
-    scheduledReconcile?.cancel()
-    scheduledReconcile = nil
-  }
-
-  func scheduleReconcileAndReflow() {
-    guard scheduledReconcile == nil else { return }
-    scheduledReconcile = Task { @MainActor [weak self] in
+  /// Sends `.timerFired(timer)` after `delay`, replacing a pending firing of the same timer.
+  func schedule(_ timer: TilingTimer, after delay: Duration) {
+    timers[timer]?.cancel()
+    timers[timer] = Task { @MainActor [weak self] in
+      if delay > .zero {
+        do {
+          try await Task.sleep(for: delay)
+        } catch {
+          return
+        }
+      }
       guard !Task.isCancelled, let self else { return }
-      scheduledReconcile = nil
-      reconcileAndReflowVisibleSpaces()
+      timers[timer] = nil
+      send(.timerFired(timer))
     }
   }
 
   func waitForScheduledReconcile() async {
-    await scheduledReconcile?.value
+    await timers[.reconcile]?.value
   }
 
   func windowFrameDidChange(_ windowID: CGWindowID) {
@@ -39,56 +41,5 @@ extension Tiling {
       return
     }
     send(.windowFrameChanged(windowID))
-  }
-
-  func updateMembershipPolling() {
-    guard model.needsMembershipPolling else {
-      membershipPollingTask?.cancel()
-      membershipPollingTask = nil
-      return
-    }
-    guard membershipPollingTask == nil else { return }
-
-    membershipPollingTask = Task { @MainActor [weak self] in
-      while !Task.isCancelled {
-        do {
-          try await Task.sleep(for: .milliseconds(250))
-        } catch {
-          return
-        }
-
-        self?.reflowIfMembershipChanged()
-      }
-    }
-  }
-
-  private func reflowIfMembershipChanged() {
-    guard let changedWindowIDs = model.membershipChanges(windowSpaceMembership()) else {
-      retryUnavailableFacts()
-      return
-    }
-
-    for windowID in changedWindowIDs.sorted() {
-      if let window = windows?.window(by: windowID) {
-        log("window space membership changed \(window)")
-      } else {
-        log("window space membership changed id: \(windowID)")
-      }
-    }
-
-    reconcileAndReflowVisibleSpaces()
-  }
-
-  private func retryUnavailableFacts() {
-    let dueWindowIDs = model.dueFactRetryWindowIDs()
-    guard !dueWindowIDs.isEmpty else { return }
-
-    let recoveredWindowIDs = dueWindowIDs.subtracting(unavailableFacts(dueWindowIDs))
-    guard !recoveredWindowIDs.isEmpty else { return }
-
-    for windowID in recoveredWindowIDs.sorted() {
-      log("window accessibility facts available id: \(windowID)")
-    }
-    reconcileAndReflowVisibleSpaces()
   }
 }

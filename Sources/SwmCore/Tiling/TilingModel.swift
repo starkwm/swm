@@ -29,6 +29,9 @@ package struct TilingModel: Equatable {
   /// Windows moving to a rule's Space. They stay out of their layouts until the move finishes.
   package var movingWindowIDs = Set<CGWindowID>()
 
+  /// Timers waiting to fire.
+  package var scheduledTimers = Set<TilingTimer>()
+
   /// A reconcile waiting for a snapshot or for rule placements.
   package var pendingReconcile: PendingReconcile?
 

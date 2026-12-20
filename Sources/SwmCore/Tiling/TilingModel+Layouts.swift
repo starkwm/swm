@@ -251,7 +251,7 @@ extension TilingModel {
       dwindleAttempts[id]?.needsRefit = true
       return
     }
-    effects.append(.scheduleReconcile)
+    scheduleReconcile(effects: &effects)
   }
 
   /// Handles the windows of a dwindle attempt reporting whether they reached their frames.
@@ -265,7 +265,7 @@ extension TilingModel {
     attempt.isPending = false
     defer { dwindleAttempts[id] = attempt }
     if attempt.needsRefit {
-      effects.append(.scheduleReconcile)
+      scheduleReconcile(effects: &effects)
       return
     }
     guard dwindleContext(id) == attempt.context else { return }

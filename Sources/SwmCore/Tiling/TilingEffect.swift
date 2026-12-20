@@ -37,8 +37,20 @@ package enum TilingEffect: Equatable {
   /// A reconcile finished against a snapshot of these windows.
   case reconciled(liveWindowIDs: Set<CGWindowID>)
 
-  /// Reconciles and reflows on the next run-loop turn, coalescing repeated requests.
-  case scheduleReconcile
+  /// Fires `.timerFired(timer)` after `delay`, replacing a pending firing of the same timer.
+  case schedule(TilingTimer, after: Duration)
+
+  /// Drops a pending firing of a timer.
+  case cancel(TilingTimer)
+
+  /// Reads which Spaces hold each window and answers with a `.membershipRead` input.
+  case readMembership
+
+  /// Checks whether these windows still lack Accessibility facts and answers with `.factsRead`.
+  case readFacts(Set<CGWindowID>)
+
+  /// Logs a message about a window, described as fully as the platform can.
+  case logWindow(String, CGWindowID)
 
   case log(String, level: LogLevel)
 }

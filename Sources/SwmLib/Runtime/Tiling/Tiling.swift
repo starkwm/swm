@@ -25,9 +25,8 @@ public final class Tiling {
   let rulePlacement: RulePlacementHandler
   let ruleSpaceIDs: () -> [UInt64]
   let ruleSpaceMove: RuleSpaceMoveHandler
-  var scheduledReconcile: Task<Void, Never>?
+  var timers = [TilingTimer: Task<Void, Never>]()
   var ruleSpaceMoveTasks = [CGWindowID: Task<Void, Never>]()
-  var membershipPollingTask: Task<Void, Never>?
 
   public convenience init(windows: Windows, spaces: Spaces) {
     self.init(
@@ -109,7 +108,6 @@ public final class Tiling {
     }
     if let windows {
       frameReconciler?.onInteractionEnded = { [weak self] in
-        self?.cancelScheduledReconcile()
         self?.send(.interactionEnded)
       }
       frameReconciler?.monitorInteractions { point in
@@ -122,8 +120,7 @@ public final class Tiling {
   }
 
   deinit {
-    membershipPollingTask?.cancel()
-    scheduledReconcile?.cancel()
+    for timer in timers.values { timer.cancel() }
     for task in ruleSpaceMoveTasks.values { task.cancel() }
   }
 
@@ -259,7 +256,6 @@ public final class Tiling {
   func send(_ input: TilingInput) -> TilingResult {
     let update = model.update(input)
     run(update.effects)
-    updateMembershipPolling()
     return update.result
   }
 
@@ -293,8 +289,20 @@ public final class Tiling {
           invariantViolations(liveWindowIDs: liveWindowIDs).isEmpty,
           "tiling invariants violated: \(invariantViolations(liveWindowIDs: liveWindowIDs))"
         )
-      case .scheduleReconcile:
-        scheduleReconcileAndReflow()
+      case .schedule(let timer, let delay):
+        schedule(timer, after: delay)
+      case .cancel(let timer):
+        timers.removeValue(forKey: timer)?.cancel()
+      case .readMembership:
+        send(.membershipRead(windowSpaceMembership()))
+      case .readFacts(let windowIDs):
+        send(.factsRead(stillUnavailable: unavailableFacts(windowIDs), checked: windowIDs))
+      case .logWindow(let message, let windowID):
+        if let window = windows?.window(by: windowID) {
+          log("\(message) \(window)")
+        } else {
+          log("\(message) id: \(windowID)")
+        }
       case .log(let message, let level):
         log(message, level: level)
       }
