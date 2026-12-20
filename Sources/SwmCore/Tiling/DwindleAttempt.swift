@@ -21,7 +21,7 @@ package struct DwindleContext: Equatable {
 }
 
 /// One application of a dwindle layout's frames, tracked until the windows report back.
-package struct DwindleAttempt: Equatable {
+package struct DwindleAttempt: Equatable, Sendable {
   /// Tells this attempt apart from a later one for the same layout and context.
   package let number: Int
   package let context: DwindleContext

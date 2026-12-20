@@ -1,6 +1,6 @@
 import CoreGraphics
 
-package indirect enum TilingTree: Equatable {
+package indirect enum TilingTree: Equatable, Sendable {
   case leaf(CGWindowID)
 
   case branch(TilingTree, TilingTree, split: TilingSplit = .equal)
