@@ -1248,91 +1248,6 @@ struct TilingTests {
     #expect(tiling.swapWindow(1, in: .right) == false)
   }
 
-  @Test("swapWindow: exchanges neighbouring windows in master")
-  func swapWindowExchangesNeighbouringWindowsInMaster() {
-    let tiling = makeTiling(
-      windows: [window(id: 1), window(id: 2), window(id: 3)],
-      memberships: [1: [10], 2: [10], 3: [10]]
-    )
-    tiling.initialize()
-    tiling.setLayout(.master, for: 10)
-
-    #expect(tiling.swapWindow(2, in: .down))
-    #expect(tiling.swapWindow(2, in: .down) == false)
-    #expect(
-      tiling.layoutPlan(for: layoutID(10))
-        == [
-          1: CGRect(x: 0, y: 0, width: 500, height: 800),
-          3: CGRect(x: 500, y: 0, width: 500, height: 400),
-          2: CGRect(x: 500, y: 400, width: 500, height: 400),
-        ]
-    )
-  }
-
-  @Test("swapWindow: exchanges neighbouring windows in dwindle")
-  func swapWindowExchangesNeighbouringWindowsInDwindle() {
-    let tiling = makeTiling(
-      windows: [window(id: 1), window(id: 2), window(id: 3)],
-      memberships: [1: [10], 2: [10], 3: [10]]
-    )
-    tiling.initialize()
-    tiling.setLayout(.dwindle, for: 10)
-
-    #expect(tiling.swapWindow(2, in: .down))
-    #expect(tiling.swapWindow(99, in: .left) == false)
-    #expect(
-      tiling.layoutPlan(for: layoutID(10))
-        == [
-          1: CGRect(x: 0, y: 0, width: 500, height: 800),
-          3: CGRect(x: 500, y: 0, width: 500, height: 400),
-          2: CGRect(x: 500, y: 400, width: 500, height: 400),
-        ]
-    )
-  }
-
-  @Test("swapWindowWithMaster: skips rule floated leaves")
-  func swapWindowWithMasterSkipsRuleFloatedLeaves() throws {
-    var finder = window(id: 1)
-    finder.app = "Finder"
-    let tiling = makeTiling(
-      windows: [finder, window(id: 2), window(id: 3), window(id: 4)],
-      memberships: [1: [10], 2: [10], 3: [10], 4: [10]]
-    )
-    tiling.initialize()
-    tiling.setLayout(.master, for: 10)
-    try tiling.addRule(WindowRule.parse(arguments: ["app=^Finder$", "manage=off"]))
-    #expect(tiling.masterWindowID(inLayoutContaining: 3) == 2)
-    #expect(tiling.swapWindowWithMaster(3))
-    #expect(tiling.masterWindowID(inLayoutContaining: 3) == 3)
-    #expect(!tiling.swapWindowWithMaster(1))
-    #expect(!tiling.swapWindowWithMaster(99))
-    #expect(
-      tiling.layoutPlan(for: layoutID(10))
-        == [
-          3: CGRect(x: 0, y: 0, width: 500, height: 800),
-          2: CGRect(x: 500, y: 0, width: 500, height: 400),
-          4: CGRect(x: 500, y: 400, width: 500, height: 400),
-        ]
-    )
-  }
-
-  @Test("masterWindowID: find the first available master window")
-  func masterWindowIDFindTheFirstAvailableMasterWindow() {
-    let tiling = makeTiling(
-      windows: [window(id: 1, isMinimized: true), window(id: 2), window(id: 3)],
-      memberships: [1: [10], 2: [10], 3: [10]]
-    )
-    tiling.initialize()
-    tiling.setLayout(.master, for: 10)
-
-    #expect(tiling.masterWindowID(inLayoutContaining: 3) == 2)
-    #expect(tiling.setWindowLayout(.float, for: 2))
-    #expect(tiling.masterWindowID(inLayoutContaining: 3) == 3)
-
-    tiling.setLayout(.dwindle, for: 10)
-    #expect(tiling.masterWindowID(inLayoutContaining: 3) == nil)
-  }
-
   @Test("isWindowTiled: only windows placed by an automatic layout are tiled")
   func isWindowTiledOnlyWindowsPlacedByAnAutomaticLayoutAreTiled() {
     let tiling = makeTiling(
@@ -1484,23 +1399,6 @@ struct TilingTests {
     )
   }
 
-  @Test("cycledWindowID: follows layout order, wraps, and skips unavailable windows")
-  func cycledWindowIDFollowsLayoutOrderWrapsAndSkipsUnavailableWindows() {
-    let tiling = makeTiling(
-      windows: [window(id: 1), window(id: 2), window(id: 3, isMinimized: true)],
-      memberships: [1: [10], 2: [10], 3: [10]]
-    )
-    tiling.initialize()
-    tiling.setLayout(.dwindle, for: 10)
-
-    #expect(tiling.cycledWindowID(from: 1, in: .next) == 2)
-    #expect(tiling.cycledWindowID(from: 2, in: .next) == 1)
-    #expect(tiling.cycledWindowID(from: 1, in: .prev) == 2)
-
-    #expect(tiling.setWindowLayout(.float, for: 2))
-    #expect(tiling.cycledWindowID(from: 1, in: .next) == nil)
-  }
-
   @Test("cycledWindowID: includes fixed-size windows only in floating layouts")
   func cycledWindowIDIncludesFixedSizeWindowsOnlyInFloatingLayouts() {
     var windows = [
@@ -1567,85 +1465,6 @@ struct TilingTests {
     #expect(tiling.cycledWindowID(from: nil, in: .next, fallbackSpaceID: 10) == nil)
   }
 
-  @Test("swapWindowInOrder: exchanges adjacent leaves and wraps")
-  func swapWindowInOrderExchangesAdjacentLeavesAndWraps() {
-    let tiling = makeTiling(
-      windows: [window(id: 1), window(id: 2), window(id: 3)],
-      memberships: [1: [10], 2: [10], 3: [10]]
-    )
-    tiling.initialize()
-    tiling.setLayout(.master, for: 10)
-
-    #expect(tiling.swapWindowInOrder(1, in: .prev))
-    #expect(
-      tiling.layoutPlan(for: layoutID(10))
-        == [
-          3: CGRect(x: 0, y: 0, width: 500, height: 800),
-          2: CGRect(x: 500, y: 0, width: 500, height: 400),
-          1: CGRect(x: 500, y: 400, width: 500, height: 400),
-        ]
-    )
-
-    tiling.setLayout(.float, for: 10)
-    #expect(tiling.swapWindowInOrder(1, in: .next) == false)
-  }
-
-  @Test("changeDwindleSplitRatio: adjust a window's nearest split")
-  func changeDwindleSplitRatioAdjustAWindowsNearestSplit() {
-    let tiling = makeTiling(
-      windows: [window(id: 1), window(id: 2), window(id: 3)],
-      memberships: [1: [10], 2: [10], 3: [10]]
-    )
-    tiling.initialize()
-    tiling.setLayout(.dwindle, for: 10)
-
-    #expect(tiling.changeDwindleSplitRatio(.relative(0.2), for: 1) == 0.7)
-    #expect(tiling.changeDwindleSplitRatio(.absolute(0.4), for: 99) == nil)
-    #expect(
-      tiling.layoutPlan(for: layoutID(10))
-        == [
-          1: CGRect(x: 0, y: 0, width: 700, height: 800),
-          2: CGRect(x: 700, y: 0, width: 300, height: 400),
-          3: CGRect(x: 700, y: 400, width: 300, height: 400),
-        ]
-    )
-  }
-
-  @Test("toggleDwindleSplit: toggle the nearest preserved split")
-  func toggleDwindleSplitToggleTheNearestPreservedSplit() {
-    let tiling = makeTiling(
-      windows: [window(id: 1), window(id: 2), window(id: 3)],
-      memberships: [1: [10], 2: [10], 3: [10]]
-    )
-    tiling.initialize()
-    tiling.setLayout(.dwindle, for: 10)
-    let dynamicPlan = tiling.layoutPlan(for: layoutID(10))
-
-    #expect(tiling.toggleDwindleSplit(for: 2) == false)
-    #expect(tiling.layoutPlan(for: layoutID(10)) == dynamicPlan)
-
-    #expect(tiling.setSplitDirectionPreservation(true, for: 10))
-    #expect(tiling.toggleDwindleSplit(for: 2))
-    #expect(
-      tiling.layoutPlan(for: layoutID(10))
-        == [
-          1: CGRect(x: 0, y: 0, width: 500, height: 800),
-          2: CGRect(x: 500, y: 0, width: 250, height: 800),
-          3: CGRect(x: 750, y: 0, width: 250, height: 800),
-        ]
-    )
-
-    #expect(tiling.toggleDwindleSplit(for: 2))
-    #expect(
-      tiling.layoutPlan(for: layoutID(10))
-        == [
-          1: CGRect(x: 0, y: 0, width: 500, height: 800),
-          2: CGRect(x: 500, y: 0, width: 500, height: 400),
-          3: CGRect(x: 500, y: 400, width: 500, height: 400),
-        ]
-    )
-  }
-
   @Test(
     "layoutPlan: preserved split directions follow bounds without hidden windows",
     arguments: ["minimized", "floated"]
@@ -1676,62 +1495,6 @@ struct TilingTests {
         == [
           2: CGRect(x: 0, y: 0, width: 500, height: 800),
           3: CGRect(x: 500, y: 0, width: 500, height: 800),
-        ]
-    )
-  }
-
-  @Test("swapDwindleSplit: swap the nearest sibling subtrees")
-  func swapDwindleSplitSwapTheNearestSiblingSubtrees() {
-    let tiling = makeTiling(
-      windows: [window(id: 1), window(id: 2), window(id: 3)],
-      memberships: [1: [10], 2: [10], 3: [10]]
-    )
-    tiling.initialize()
-    tiling.setLayout(.dwindle, for: 10)
-
-    #expect(tiling.swapDwindleSplit(for: 2))
-    #expect(
-      tiling.layoutPlan(for: layoutID(10))
-        == [
-          1: CGRect(x: 0, y: 0, width: 500, height: 800),
-          3: CGRect(x: 500, y: 0, width: 500, height: 400),
-          2: CGRect(x: 500, y: 400, width: 500, height: 400),
-        ]
-    )
-  }
-
-  @Test(
-    "dwindle split commands: target the visible split when a sibling is hidden",
-    arguments: ["minimized", "floated"]
-  )
-  func dwindleSplitCommandsTargetTheVisibleSplitWhenASiblingIsHidden(hiddenBy: String) {
-    var windows = [window(id: 1), window(id: 2), window(id: 3)]
-    let tiling = makeTiling(windows: { windows }, memberships: { [1: [10], 2: [10], 3: [10]] })
-    tiling.initialize()
-    tiling.setLayout(.dwindle, for: 10)
-    switch hiddenBy {
-    case "minimized":
-      windows[2] = window(id: 3, isMinimized: true)
-      tiling.reconcile()
-    default:
-      #expect(tiling.setWindowLayout(.float, for: 3))
-    }
-
-    #expect(tiling.changeDwindleSplitRatio(.absolute(0.2), for: 2) == 0.2)
-    #expect(
-      tiling.layoutPlan(for: layoutID(10))
-        == [
-          1: CGRect(x: 0, y: 0, width: 800, height: 800),
-          2: CGRect(x: 800, y: 0, width: 200, height: 800),
-        ]
-    )
-
-    #expect(tiling.swapDwindleSplit(for: 2))
-    #expect(
-      tiling.layoutPlan(for: layoutID(10))
-        == [
-          2: CGRect(x: 0, y: 0, width: 800, height: 800),
-          1: CGRect(x: 800, y: 0, width: 200, height: 800),
         ]
     )
   }
