@@ -193,6 +193,10 @@ extension Tiling {
       factRetryCountdown = 1
     }
     updateMembershipPolling()
+    assert(
+      invariantViolations(liveWindowIDs: liveIDs).isEmpty,
+      "tiling invariants violated: \(invariantViolations(liveWindowIDs: liveIDs))"
+    )
   }
 
   func windowDidFocus(_ windowID: CGWindowID) {
