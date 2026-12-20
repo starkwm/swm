@@ -15,7 +15,7 @@ struct ConfigCommandHandlerTests {
     )
     tiling.initialize()
     let handler = ConfigCommandHandler(
-      windows: Windows(workspace: Workspace(), focusedWindowID: nil),
+      windows: Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil),
       tiling: tiling
     )
     let response = handler.dispatch(id: "request-id", command: .layout(scope: .global, selection))
@@ -208,7 +208,7 @@ struct ConfigCommandHandlerTests {
   func dispatchAppliesAnimationDurationAndPreservesItAfterInvalidRequests() {
     let reconciler = makeTestReconciler(AnimationTestApp(processID: 1))
     let handler = ConfigCommandHandler(
-      windows: Windows(workspace: Workspace(), focusedWindowID: nil),
+      windows: Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil),
       tiling: makeTiling(frameReconciler: reconciler)
     )
     for duration in [0.0, 0.18, 1.0] {
@@ -227,7 +227,7 @@ struct ConfigCommandHandlerTests {
   func dispatchValidatesAndAppliesAnimationEasing() {
     let reconciler = makeTestReconciler(AnimationTestApp(processID: 1))
     let handler = ConfigCommandHandler(
-      windows: Windows(workspace: Workspace(), focusedWindowID: nil),
+      windows: Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil),
       tiling: makeTiling(frameReconciler: reconciler)
     )
     for easing in AnimationEasing.allCases {
@@ -455,7 +455,7 @@ struct ConfigCommandHandlerTests {
     tiling.activeSpaceDidChange(to: 10)
     tiling.initialize()
     let handler = ConfigCommandHandler(
-      windows: Windows(workspace: Workspace(), focusedWindowID: nil),
+      windows: Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil),
       tiling: tiling,
       spaceIDProvider: { [10, 11] }
     )
@@ -586,7 +586,7 @@ struct ConfigCommandHandlerTests {
     let activeSpaceID: UInt64? = 1
     let tiling = makeTestTiling(activeSpaceID: activeSpaceID)
     let handler = ConfigCommandHandler(
-      windows: Windows(workspace: Workspace(), focusedWindowID: nil),
+      windows: Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil),
       tiling: tiling,
       spaceIDProvider: { [1, 2] }
     )
@@ -603,7 +603,7 @@ struct ConfigCommandHandlerTests {
   func dispatchRejectsInvalidSpaceIndexes() {
     let activeSpaceID: UInt64? = 1
     let handler = ConfigCommandHandler(
-      windows: Windows(workspace: Workspace(), focusedWindowID: nil),
+      windows: Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil),
       tiling: makeTestTiling(activeSpaceID: activeSpaceID),
       spaceIDProvider: { [1, 2] }
     )
@@ -655,7 +655,7 @@ struct ConfigCommandHandlerTests {
     platform.activeSpace = nil
     tiling.initialize()
     let handler = ConfigCommandHandler(
-      windows: Windows(workspace: Workspace(), focusedWindowID: nil),
+      windows: Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil),
       tiling: tiling
     )
     tiling.activeSpaceBecameUnavailable()
@@ -711,7 +711,7 @@ struct ConfigCommandHandlerTests {
     )
     tiling.initialize()
     let handler = ConfigCommandHandler(
-      windows: Windows(workspace: Workspace(), focusedWindowID: nil),
+      windows: Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil),
       tiling: tiling
     )
     return (tiling, handler)
@@ -724,7 +724,7 @@ struct ConfigCommandHandlerTests {
   private func handler(activeSpaceID: UInt64? = nil, tiling: Tiling? = nil) -> ConfigCommandHandler
   {
     ConfigCommandHandler(
-      windows: Windows(workspace: Workspace(), focusedWindowID: nil),
+      windows: Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil),
       tiling: tiling ?? makeTestTiling(activeSpaceID: activeSpaceID)
     )
   }

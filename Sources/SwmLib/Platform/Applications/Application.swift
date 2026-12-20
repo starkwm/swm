@@ -13,27 +13,48 @@ private let observedWindowEvents: [String: @Sendable (Window) -> WindowEvent] = 
   kAXUIElementDestroyedNotification: WindowEvent.destroyed,
 ]
 
+/// Notifications registered on the application element, whose context is the `Application`.
+/// Window-element notifications carry a `WindowObservationContext` instead.
+private let applicationNotifications: Set<String> = [
+  kAXCreatedNotification,
+  kAXFocusedWindowChangedNotification,
+  kAXWindowMovedNotification,
+  kAXWindowResizedNotification,
+]
+
 private func accessibilityObserverCallback(
   _ observer: AXObserver,
   _ element: AXUIElement,
   _ notification: CFString,
   _ context: UnsafeMutableRawPointer?
 ) {
+  guard let context else { return }
   let notification = notification as String
 
-  if notification == kAXCreatedNotification {
-    guard let pid = AccessibilityClient.shared.processID(for: element) else { return }
-    guard let windowID = AccessibilityClient.shared.optionalWindowID(for: element) else { return }
-    Events.shared.post(.window(.created(pid, windowID)))
-  } else if let event = windowIDEvents[notification] {
-    guard let windowID = AccessibilityClient.shared.optionalWindowID(for: element) else { return }
-    Events.shared.post(.window(event(windowID)))
-  } else if let event = observedWindowEvents[notification] {
-    guard let context else { return }
+  if applicationNotifications.contains(notification) {
+    let application = Unmanaged<Application>.fromOpaque(context).takeUnretainedValue()
+    let event: RuntimeEvent
+    if notification == kAXCreatedNotification {
+      guard let pid = AccessibilityClient.shared.processID(for: element) else { return }
+      guard let windowID = AccessibilityClient.shared.optionalWindowID(for: element) else { return }
+      event = .window(.created(pid, windowID))
+    } else if let windowEvent = windowIDEvents[notification] {
+      guard let windowID = AccessibilityClient.shared.optionalWindowID(for: element) else { return }
+      event = .window(windowEvent(windowID))
+    } else {
+      return
+    }
+    MainActor.assumeIsolated { application.events.post(event) }
+  } else {
     let observation = Unmanaged<WindowObservationContext>.fromOpaque(context).takeUnretainedValue()
-    MainActor.assumeIsolated {
-      guard let window = observation.window() else { return }
-      observation.post(.window(event(window)))
+    if let windowEvent = observedWindowEvents[notification] {
+      MainActor.assumeIsolated {
+        guard let window = observation.window() else { return }
+        observation.post(.window(windowEvent(window)))
+      }
+    } else if let windowEvent = windowIDEvents[notification] {
+      guard let windowID = AccessibilityClient.shared.optionalWindowID(for: element) else { return }
+      MainActor.assumeIsolated { observation.post(.window(windowEvent(windowID))) }
     }
   }
 }
@@ -82,14 +103,19 @@ final class Application: @MainActor CustomStringConvertible, @MainActor Equatabl
   private let lookupConnection: () -> Int32?
   private let enumerateWindows: (Int32) -> [CGWindowID]
   private var connection: Int32?
+  /// Where the Accessibility observer reports window events.
+  let events: any EventSink
+
   private var observedNotifications = Set<String>()
   private var observing = false
 
   init?(
     for process: Process,
+    events: any EventSink,
     lookupConnection: (() -> Int32?)? = nil,
     enumerateWindows: ((Int32) -> [CGWindowID])? = nil
   ) {
+    self.events = events
     self.lookupConnection =
       lookupConnection ?? {
         WindowServerClient.shared.connectionID(for: process.psn)

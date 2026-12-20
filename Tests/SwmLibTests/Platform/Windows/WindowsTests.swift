@@ -26,13 +26,13 @@ struct WindowsTests {
     var creations = 0
     var recoveries = 0
     let windows = Windows(
-      workspace: Workspace(),
+      workspace: Workspace(events: IgnoredEvents()),
       focusedWindowID: nil,
       isObservable: { _ in true },
       makeApplication: { process in
         creations += 1
         return Application(
-          for: process,
+          for: process, events: IgnoredEvents(),
           lookupConnection: {
             lookups += 1
             return lookups == 1 ? nil : 42
@@ -79,11 +79,13 @@ struct WindowsTests {
     for permanent in [false, true] {
       var attempts = 0
       let windows = Windows(
-        workspace: Workspace(),
+        workspace: Workspace(events: IgnoredEvents()),
         focusedWindowID: nil,
         isObservable: { _ in true },
         makeApplication: {
-          Application(for: $0, lookupConnection: { 42 }, enumerateWindows: { _ in [1] })
+          Application(
+            for: $0, events: IgnoredEvents(), lookupConnection: { 42 },
+            enumerateWindows: { _ in [1] })
         },
         observeApplication: { application in
           attempts += 1
@@ -120,10 +122,10 @@ struct WindowsTests {
     let replacement = Process(psn: .init(), pid: process.pid, name: "replacement")
     var attempts = 0
     let windows = Windows(
-      workspace: Workspace(),
+      workspace: Workspace(events: IgnoredEvents()),
       focusedWindowID: nil,
       isObservable: { _ in true },
-      makeApplication: { Application(for: $0, lookupConnection: { nil }) },
+      makeApplication: { Application(for: $0, events: IgnoredEvents(), lookupConnection: { nil }) },
       observeApplication: { application in
         attempts += 1
         return application.observe(addNotification: { _ in .cannotComplete })
@@ -156,10 +158,10 @@ struct WindowsTests {
     )
     var attempts = 0
     let windows = Windows(
-      workspace: Workspace(),
+      workspace: Workspace(events: IgnoredEvents()),
       focusedWindowID: nil,
       isObservable: { _ in true },
-      makeApplication: { Application(for: $0, lookupConnection: { nil }) },
+      makeApplication: { Application(for: $0, events: IgnoredEvents(), lookupConnection: { nil }) },
       observeApplication: { application in
         attempts += 1
         return application.observe(addNotification: { _ in .cannotComplete })
@@ -185,7 +187,7 @@ struct WindowsTests {
 
   @Test("retryDiscovery: a terminated process cannot suppress its replacement's retry")
   func retryDiscoveryATerminatedProcessCannotSuppressItsReplacementsRetry() async {
-    let windows = Windows(workspace: Workspace(), focusedWindowID: nil)
+    let windows = Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil)
     let old = Process(psn: .init(), pid: 42, name: "old")
     let replacement = Process(psn: .init(), pid: 42, name: "replacement")
     var retries = [String]()
@@ -209,9 +211,10 @@ struct WindowsTests {
       name: "test",
       application: .current
     )
-    let application = try #require(Application(for: process, lookupConnection: { nil }))
+    let application = try #require(
+      Application(for: process, events: IgnoredEvents(), lookupConnection: { nil }))
     let windows = Windows(
-      workspace: Workspace(),
+      workspace: Workspace(events: IgnoredEvents()),
       focusedWindowID: nil,
       isObservable: { _ in true },
       makeApplication: { _ in application },
@@ -228,7 +231,7 @@ struct WindowsTests {
 
   @Test("addLostFrontSwitchedEvent/removeLostFrontSwitchedEvent: consumes once")
   func addLostFrontSwitchedEventRemoveLostFrontSwitchedEventConsumesOnce() {
-    let windows = Windows(workspace: Workspace(), focusedWindowID: nil)
+    let windows = Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil)
     let processID: pid_t = 42
 
     #expect(windows.removeLostFrontSwitchedEvent(for: processID) == false)
@@ -241,7 +244,7 @@ struct WindowsTests {
 
   @Test("addLostFocusedEvent/removeLostFocusedEvent: tracks and consumes once")
   func addLostFocusedEventRemoveLostFocusedEventTracksAndConsumesOnce() {
-    let windows = Windows(workspace: Workspace(), focusedWindowID: nil)
+    let windows = Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil)
     let windowID: CGWindowID = 42
 
     #expect(windows.removeLostFocusedEvent(for: windowID) == false)

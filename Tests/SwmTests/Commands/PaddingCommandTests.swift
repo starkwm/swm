@@ -12,7 +12,7 @@ struct PaddingCommandTests {
     arguments: ["global", "current", "2"]
   )
   func paddingUniformAndPerSideValuesReachTheSelectedSettings(scope: String) throws {
-    let windows = Windows(workspace: Workspace(), focusedWindowID: nil)
+    let windows = Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil)
     let tiling = Tiling(platform: EmptyPlatform(activeSpaceID: 10).platform)
     let config = ConfigCommandHandler(
       windows: windows,

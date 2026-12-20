@@ -48,7 +48,7 @@ struct WindowRulePlacementTests {
   @Test("apply: waits for the display and uses the destination Space padding")
   @MainActor
   func placementAfterDisplayReturns() throws {
-    let windows = Windows(workspace: Workspace(), focusedWindowID: nil)
+    let windows = Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil)
     windows.windowsByID[1] = Window(id: 1)
     var settings = SpaceSettings.defaults
     settings.padding = SpacePadding(top: 20, bottom: 0, left: 0, right: 0)

@@ -1,14 +1,17 @@
 import Foundation
 
-public final class Events: Sendable {
-  public static let shared = Events()
-
+/// Dispatches runtime events to the lifecycle handlers on the main queue.
+public final class Events: Sendable, EventSink {
   @MainActor
   private var dependencies: EventDependencies?
 
   private let handleEvent: (@MainActor @Sendable (RuntimeEvent) -> Void)?
 
-  init(handleEvent: (@MainActor @Sendable (RuntimeEvent) -> Void)? = nil) {
+  public init() {
+    handleEvent = nil
+  }
+
+  init(handleEvent: @escaping @MainActor @Sendable (RuntimeEvent) -> Void) {
     self.handleEvent = handleEvent
   }
 
@@ -29,7 +32,7 @@ public final class Events: Sendable {
     )
   }
 
-  func post(_ event: RuntimeEvent) {
+  nonisolated func post(_ event: RuntimeEvent) {
     DispatchQueue.main.async {
       if let handleEvent = self.handleEvent {
         handleEvent(event)
@@ -56,7 +59,8 @@ public final class Events: Sendable {
         workspace: dependencies.workspace,
         processes: dependencies.processes,
         windows: dependencies.windows,
-        tiling: dependencies.tiling
+        tiling: dependencies.tiling,
+        postEvent: { [weak self] in self?.post($0) }
       ).handle(event)
 
     case .window(let event):

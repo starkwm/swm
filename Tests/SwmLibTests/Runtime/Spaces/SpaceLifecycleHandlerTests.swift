@@ -38,7 +38,7 @@ struct SpaceLifecycleHandlerTests {
     #expect(tiling.setLayout(.master, for: 11))
     #expect(tiling.layoutPlan(for: layoutID(11)) == [1: visibleFrame])
     let handler = SpaceLifecycleHandler(
-      windows: Windows(workspace: Workspace(), focusedWindowID: nil),
+      windows: Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil),
       tiling: tiling
     )
 
@@ -64,7 +64,7 @@ struct SpaceLifecycleHandlerTests {
     )
     tiling.activeSpaceDidChange(to: 11)
     let handler = SpaceLifecycleHandler(
-      windows: Windows(workspace: Workspace(), focusedWindowID: nil),
+      windows: Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil),
       tiling: tiling
     )
 

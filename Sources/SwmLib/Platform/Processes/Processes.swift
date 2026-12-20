@@ -16,10 +16,18 @@ private func processEventHandler(
 @MainActor
 public final class Processes {
   private var processes = [UInt32: Process]()
+  private let events: any EventSink
 
-  public init() {}
+  public convenience init(events: Events) {
+    self.init(events: events as any EventSink)
+  }
 
-  init(tracking processes: [Process]) {
+  init(events: any EventSink) {
+    self.events = events
+  }
+
+  convenience init(tracking processes: [Process], events: any EventSink) {
+    self.init(events: events)
     for process in processes {
       self.processes[process.psn.lowLongOfPSN] = process
     }
@@ -116,7 +124,7 @@ public final class Processes {
 
     processes[process.psn.lowLongOfPSN] = process
 
-    Events.shared.post(.application(.launched(process)))
+    events.post(.application(.launched(process)))
   }
 
   private func applicationTerminated(with psn: ProcessSerialNumber) {
@@ -125,12 +133,12 @@ public final class Processes {
     processes.removeValue(forKey: psn.lowLongOfPSN)
     process.terminated = true
 
-    Events.shared.post(.application(.terminated(process)))
+    events.post(.application(.terminated(process)))
   }
 
   private func applicationFrontSwitched(to psn: ProcessSerialNumber) {
     guard let process = processes[psn.lowLongOfPSN] else { return }
 
-    Events.shared.post(.application(.frontSwitched(process)))
+    events.post(.application(.frontSwitched(process)))
   }
 }

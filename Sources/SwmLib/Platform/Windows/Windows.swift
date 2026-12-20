@@ -51,7 +51,7 @@ public final class Windows {
     workspace: Workspace,
     focusedWindowID: CGWindowID?,
     isObservable: ((Process) -> Bool)? = nil,
-    makeApplication: @escaping (Process) -> Application? = { Application(for: $0) },
+    makeApplication: ((Process) -> Application?)? = nil,
     observeApplication: @escaping (Application) -> Result<Void, AccessibilityClientError> = {
       $0.observe()
     },
@@ -60,7 +60,8 @@ public final class Windows {
   ) {
     self.workspace = workspace
     self.isObservable = isObservable ?? workspace.isObservable
-    self.makeApplication = makeApplication
+    self.makeApplication =
+      makeApplication ?? { [workspace] in Application(for: $0, events: workspace.events) }
     self.observeApplication = observeApplication
     self.accessibleWindows = accessibleWindows
     self.discoveryRetryPolicy = discoveryRetryPolicy
@@ -210,7 +211,7 @@ public final class Windows {
 
   func replayLostFocusedEvent(for windowID: CGWindowID) {
     guard removeLostFocusedEvent(for: windowID) else { return }
-    Events.shared.post(.window(.focused(windowID)))
+    workspace.events.post(.window(.focused(windowID)))
   }
 
   func remove(application: Application) {

@@ -21,7 +21,8 @@ struct SpaceSerializerTests {
     expected: String,
     fullscreen: Bool
   ) throws {
-    let snapshot = QuerySnapshot(windows: Windows(workspace: Workspace(), focusedWindowID: nil))
+    let snapshot = QuerySnapshot(
+      windows: Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil))
     snapshot.spaces = [Space(id: 42, type: SwmCore.SpaceType(type))]
     snapshot.displaySpaces = [:]
     snapshot.arrangedScreens = []
@@ -37,7 +38,8 @@ struct SpaceSerializerTests {
   @Test("all: derives window membership and shared visibility from the query snapshot")
   @MainActor
   func allDerivesWindowMembershipAndSharedVisibilityFromTheQuerySnapshot() {
-    let snapshot = QuerySnapshot(windows: Windows(workspace: Workspace(), focusedWindowID: nil))
+    let snapshot = QuerySnapshot(
+      windows: Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil))
     snapshot.spaces = [Space(id: 42, type: .normal), Space(id: 43, type: .normal)]
     snapshot.displaySpaces = ["Main": [42, 43]]
     snapshot.arrangedScreens = [QueryTestScreen(), QueryTestScreen()]

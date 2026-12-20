@@ -5,7 +5,7 @@ import Synchronization
 public final class Workspace: NSObject {
   private nonisolated let observationContexts = Mutex<[UInt: ProcessObservationToken]>([:])
 
-  private let postEvent: (RuntimeEvent) -> Void
+  let events: any EventSink
 
   private let activationPolicyObservations = ProcessObservationRegistry(
     kind: .activationPolicy
@@ -14,12 +14,12 @@ public final class Workspace: NSObject {
     kind: .finishedLaunching
   )
 
-  public override convenience init() {
-    self.init(postEvent: { Events.shared.post($0) })
+  public convenience init(events: Events) {
+    self.init(events: events as any EventSink)
   }
 
-  init(postEvent: @escaping (RuntimeEvent) -> Void) {
-    self.postEvent = postEvent
+  init(events: any EventSink) {
+    self.events = events
     super.init()
   }
 
@@ -64,7 +64,7 @@ public final class Workspace: NSObject {
         )
       else { return }
       unobserve(process, registry: registry)
-      postEvent(.application(.launched(process)))
+      events.post(.application(.launched(process)))
     }
   }
 
@@ -110,12 +110,12 @@ public final class Workspace: NSObject {
 
   @objc
   func activeSpaceDidChange(_: Notification) {
-    postEvent(.space(Spaces.active().map(SpaceEvent.changed) ?? .unavailable))
+    events.post(.space(Spaces.active().map(SpaceEvent.changed) ?? .unavailable))
   }
 
   @objc
   func activeDisplayDidChange(_: Notification) {
-    postEvent(.display(.changed))
+    events.post(.display(.changed))
   }
 
   private func observe(_ process: Process, registry: ProcessObservationRegistry) {

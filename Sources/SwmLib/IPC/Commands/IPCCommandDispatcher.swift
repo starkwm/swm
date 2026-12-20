@@ -104,8 +104,8 @@ struct IPCCommandDispatcher {
       focusedID.rawValue != tiling.model.activeSpace.current,
       let focusedSpace = snapshot.displays.flatMap(\.spaces).first(where: { $0.id == focusedID })
     {
-      Events.shared.handle(
-        .space(.changed(Space(id: focusedID.rawValue, type: SwmCore.SpaceType(focusedSpace.type))))
+      SpaceLifecycleHandler(windows: windows, tiling: tiling).handle(
+        .changed(Space(id: focusedID.rawValue, type: SwmCore.SpaceType(focusedSpace.type)))
       )
     } else {
       SpaceLifecycleHandler(windows: windows, tiling: tiling)

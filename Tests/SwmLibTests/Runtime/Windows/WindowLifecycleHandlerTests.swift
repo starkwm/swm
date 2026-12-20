@@ -11,11 +11,13 @@ struct WindowLifecycleHandlerTests {
     let pid = ProcessInfo.processInfo.processIdentifier
     var accessible = [CGWindowID]()
     let windows = Windows(
-      workspace: Workspace(),
+      workspace: Workspace(events: IgnoredEvents()),
       focusedWindowID: nil,
       isObservable: { _ in true },
       makeApplication: {
-        Application(for: $0, lookupConnection: { nil }, enumerateWindows: { _ in [] })
+        Application(
+          for: $0, events: IgnoredEvents(), lookupConnection: { nil }, enumerateWindows: { _ in [] }
+        )
       },
       observeApplication: { _ in .success(()) },
       accessibleWindows: { application in
@@ -119,11 +121,13 @@ struct WindowLifecycleHandlerTests {
       application: .current
     )
     let windows = Windows(
-      workspace: Workspace(),
+      workspace: Workspace(events: IgnoredEvents()),
       focusedWindowID: nil,
       isObservable: { _ in true },
       makeApplication: {
-        Application(for: $0, lookupConnection: { nil }, enumerateWindows: { _ in [] })
+        Application(
+          for: $0, events: IgnoredEvents(), lookupConnection: { nil }, enumerateWindows: { _ in [] }
+        )
       },
       observeApplication: { _ in .success(()) },
       accessibleWindows: { _ in ids.map { Window(id: $0) } }

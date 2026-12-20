@@ -89,7 +89,7 @@ struct ConfigScopeCommandTests {
   func gapChangesPreserveGlobalDefaultsAndIndependentSpaceAdjustments() throws {
     let tiling = Tiling(platform: EmptyPlatform(activeSpaceID: 10).platform)
     let config = ConfigCommandHandler(
-      windows: Windows(workspace: Workspace(), focusedWindowID: nil),
+      windows: Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil),
       tiling: tiling,
       spaceIDProvider: { [10, 20] }
     )

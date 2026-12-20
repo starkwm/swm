@@ -31,7 +31,8 @@ struct DisplayLifecycleHandlerTests {
     try await waitForAnimation { reconciler.isAnimating(1) }
 
     bounds = CGRect(x: 0, y: 0, width: 1_200, height: 900)
-    DisplayLifecycleHandler(displays: Displays(), tiling: tiling).handle(event)
+    DisplayLifecycleHandler(displays: Displays(events: IgnoredEvents()), tiling: tiling).handle(
+      event)
 
     #expect(tiling.layoutPlan(for: layoutID(10)) == [1: bounds])
     #expect(reconciler.frames(for: [1])[1] == bounds)
@@ -48,7 +49,8 @@ struct DisplayLifecycleHandlerTests {
       memberships: { [1: [10]] }
     )
 
-    DisplayLifecycleHandler(displays: Displays(), tiling: tiling).handle(.changed)
+    DisplayLifecycleHandler(displays: Displays(events: IgnoredEvents()), tiling: tiling).handle(
+      .changed)
 
     #expect(snapshots == 1)
   }

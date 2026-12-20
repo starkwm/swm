@@ -8,7 +8,8 @@ struct DisplaySerializerTests {
   @Test("all: maps shared Spaces to every screen", arguments: ["Main", "MAIN"])
   @MainActor
   func allMapsSharedSpacesToEveryScreen(sharedDisplayID: String) {
-    let snapshot = QuerySnapshot(windows: Windows(workspace: Workspace(), focusedWindowID: nil))
+    let snapshot = QuerySnapshot(
+      windows: Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil))
     snapshot.arrangedScreens = [QueryTestScreen(), QueryTestScreen()]
     snapshot.displaySpaces = [sharedDisplayID: [1, 3, 4, 5, 6]]
     snapshot.spaces = [1, 3, 4, 5, 6].map { Space(id: $0, type: .normal) }
@@ -25,7 +26,8 @@ struct DisplaySerializerTests {
   @Test("all: retains screens while display Spaces are unavailable")
   @MainActor
   func allRetainsScreensWhileDisplaySpacesAreUnavailable() {
-    let snapshot = QuerySnapshot(windows: Windows(workspace: Workspace(), focusedWindowID: nil))
+    let snapshot = QuerySnapshot(
+      windows: Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil))
     snapshot.arrangedScreens = [QueryTestScreen(), QueryTestScreen()]
     snapshot.displaySpaces = ["disconnected-display": [10]]
     snapshot.spaces = [Space(id: 10, type: .normal)]
@@ -51,7 +53,8 @@ struct DisplaySerializerTests {
   @Test("all: merges Spaces of display identifiers that differ only by case")
   @MainActor
   func allMergesSpacesOfDisplayIdentifiersThatDifferOnlyByCase() {
-    let snapshot = QuerySnapshot(windows: Windows(workspace: Workspace(), focusedWindowID: nil))
+    let snapshot = QuerySnapshot(
+      windows: Windows(workspace: Workspace(events: IgnoredEvents()), focusedWindowID: nil))
     snapshot.arrangedScreens = [QueryTestScreen()]
     snapshot.displaySpaces = ["Main": [1], "main": [2]]
     snapshot.spaces = [1, 2, 3].map { Space(id: $0, type: .normal) }
