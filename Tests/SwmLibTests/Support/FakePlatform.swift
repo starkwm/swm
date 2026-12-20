@@ -19,6 +19,7 @@ final class FakePlatform: WindowPlatform, SpacePlatform {
   var ruleDisplayIDs: () -> [String]
   var ruleSpaceIDs: () -> [UInt64]
   var ruleSpaceMove: (CGWindowID, Int) async throws -> Void
+  var windowSpaceMove: ((CGWindowID, WindowSpaceTarget) throws -> UInt64)?
   var mouseWarp = WindowMouseWarp(
     isOnScreen: { _ in false },
     displayFrames: { [] },
@@ -117,6 +118,9 @@ final class FakePlatform: WindowPlatform, SpacePlatform {
     to target: WindowSpaceTarget,
     isValidWindow: () -> Bool
   ) async throws -> UInt64 {
-    throw IPCCommandError.internalError("FakePlatform cannot move windows between Spaces")
+    guard let windowSpaceMove else {
+      throw IPCCommandError.internalError("FakePlatform cannot move windows between Spaces")
+    }
+    return try windowSpaceMove(windowID, target)
   }
 }
