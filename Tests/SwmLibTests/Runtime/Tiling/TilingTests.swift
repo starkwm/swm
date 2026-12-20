@@ -916,6 +916,43 @@ struct TilingTests {
     )
     #expect(app.frame(for: 3) == CGRect(x: 500, y: 0, width: 500, height: 800))
   }
+
+  @Test("membership polling: stops when the poll's own reconcile removes the last tiled layout")
+  func membershipPollingStopsWhenThePollsOwnReconcileRemovesTheLastTiledLayout() {
+    var spaceExists = true
+    var memberships: [CGWindowID: Set<UInt64>] = [1: [10]]
+    let platform = FakePlatform(
+      snapshot: {
+        TilingReconciliationSnapshot(
+          windows: [window(id: 1)],
+          topology: SpaceTopology(
+            spacesByID: spaceExists
+              ? [10: SpaceTopologyDescriptor(id: 10, displayID: "display", type: .normal)] : [:],
+            visibleSpaceIDByDisplayID: spaceExists ? ["display": 10] : [:],
+            spaceIDsByWindowID: memberships,
+            displaysByID: [
+              "display": SpaceTopologyDisplay(
+                visibleFrame: CGRect(x: 0, y: 0, width: 1_000, height: 800)
+              )
+            ]
+          )
+        )
+      },
+      windowSpaceMembership: { memberships }
+    )
+    let tiling = Tiling(platform: platform.platform())
+    tiling.initialize()
+    tiling.setLayout(.master, for: 10)
+    #expect(tiling.timers[.membershipPoll] != nil)
+
+    spaceExists = false
+    memberships = [1: []]
+    tiling.send(.timerFired(.membershipPoll))
+
+    #expect(tiling.layoutState(for: 10) == nil)
+    #expect(!tiling.model.scheduledTimers.contains(.membershipPoll))
+    #expect(tiling.timers[.membershipPoll] == nil)
+  }
 }
 
 @MainActor
