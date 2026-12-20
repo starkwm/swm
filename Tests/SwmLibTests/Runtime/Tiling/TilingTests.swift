@@ -235,11 +235,14 @@ struct TilingTests {
         return .applied
       }
     )
-    tiling.model.spaceSettings.setPadding(
-      SpacePadding(top: 10, bottom: 20, left: 30, right: 40),
-      for: 10
+    tiling.send(
+      .setPadding(
+        SpacePadding(top: 10, bottom: 20, left: 30, right: 40),
+        sides: Set(PaddingSide.allCases),
+        spaceID: 10
+      )
     )
-    tiling.model.spaceSettings.setGap(14, for: 10)
+    tiling.send(.setGap(14, spaceID: 10))
     let settings = tiling.model.spaceSettings.settings(for: 10)
     tiling.initialize()
     #expect(tiling.setLayout(.master, for: 10))
@@ -278,7 +281,8 @@ struct TilingTests {
     #expect(reconciler.isIdle)
     #expect(app.writeCount == stoppedWrites)
     #expect(placements == 0)
-    tiling.model.spaceSettings.setGap(14, for: 10)
+    tiling.send(.setGap(14, spaceID: 10))
+    #expect(app.writeCount == stoppedWrites)
     reconciler.animationDuration = 0
     app.setFrame(.zero, for: 2)
     topology = complete

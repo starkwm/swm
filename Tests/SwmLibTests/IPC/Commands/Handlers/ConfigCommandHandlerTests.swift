@@ -36,7 +36,7 @@ struct ConfigCommandHandlerTests {
   func dispatchGapUpdatesDefaultsAndOverrides() {
     let spaces = Spaces(activeSpaceID: nil)
     let tiling = makeTestTiling(spaces: spaces)
-    tiling.model.spaceSettings.setGap(5, for: 1)
+    tiling.send(.setGap(5, spaceID: 1))
     let handler = handler(spaces: spaces, tiling: tiling)
 
     let response = handler.dispatch(id: "request-id", command: .gap(scope: .global, .absolute(12)))
@@ -64,9 +64,11 @@ struct ConfigCommandHandlerTests {
         )
       ).ok
     )
-    tiling.model.spaceSettings.setGap(20, for: 1)
-    tiling.model.spaceSettings.setPadding(
-      SpacePadding(top: 30, bottom: 2, left: 30, right: 4), for: 1)
+    tiling.send(.setGap(20, spaceID: 1))
+    tiling.send(
+      .setPadding(
+        SpacePadding(top: 30, bottom: 2, left: 30, right: 4), sides: Set(PaddingSide.allCases),
+        spaceID: 1))
 
     #expect(handler.dispatch(id: "request-id", command: .gap(scope: .global, .relative(2))).ok)
     #expect(
@@ -161,8 +163,10 @@ struct ConfigCommandHandlerTests {
   func dispatchPaddingUpdatesDefaultsAndPreservesOtherOverrideSides() {
     let spaces = Spaces(activeSpaceID: nil)
     let tiling = makeTestTiling(spaces: spaces)
-    tiling.model.spaceSettings.setPadding(
-      SpacePadding(top: 1, bottom: 2, left: 3, right: 4), for: 1)
+    tiling.send(
+      .setPadding(
+        SpacePadding(top: 1, bottom: 2, left: 3, right: 4), sides: Set(PaddingSide.allCases),
+        spaceID: 1))
     let handler = handler(spaces: spaces, tiling: tiling)
 
     let response = handler.dispatch(
@@ -517,11 +521,12 @@ struct ConfigCommandHandlerTests {
   ) {
     let spaces = Spaces(activeSpaceID: 42)
     let tiling = makeTestTiling(spaces: spaces)
-    tiling.model.spaceSettings.updateAll { settings in
-      settings.gap = Int.max
-      settings.padding = SpacePadding(top: Int.max, bottom: Int.max, left: Int.max, right: Int.max)
-    }
-    if existingOverride { tiling.model.spaceSettings.setGap(Int.max, for: 42) }
+    tiling.send(.setGap(Int.max, spaceID: nil))
+    tiling.send(
+      .setPadding(
+        SpacePadding(top: Int.max, bottom: Int.max, left: Int.max, right: Int.max),
+        sides: Set(PaddingSide.allCases), spaceID: nil))
+    if existingOverride { tiling.send(.setGap(Int.max, spaceID: 42)) }
     let handler = handler(spaces: spaces, tiling: tiling)
     let previous = tiling.model.spaceSettings.settings(for: 42)
     let response = handler.dispatch(id: "request-id", command: command)

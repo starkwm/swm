@@ -29,9 +29,9 @@ struct SpaceLifecycleHandlerTests {
       spaces: spaces
     )
     tiling.activeSpaceDidChange(to: 11)
-    tiling.model.spaceSettings.updateAll { $0.gap = 5 }
-    tiling.model.spaceSettings.setGap(10, for: 33)
-    tiling.model.spaceSettings.setGap(20, for: 99)
+    tiling.send(.setGap(5, spaceID: nil))
+    tiling.send(.setGap(10, spaceID: 33))
+    tiling.send(.setGap(20, spaceID: 99))
     tiling.initialize()
     #expect(tiling.setLayout(.master, for: 11))
     #expect(tiling.layoutPlan(for: layoutID(11)) == [1: visibleFrame])
