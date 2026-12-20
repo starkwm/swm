@@ -3,17 +3,12 @@ public enum CyclicTarget: Codable, Equatable, Sendable {
   case next
   case previous
 
-  static func oneBasedIndex(from argument: String) -> Int? {
-    guard let index = Int(argument), index > 0 else { return nil }
-    return index
-  }
-
   public init?(argument: String) {
     switch argument {
     case "next": self = .next
     case "prev": self = .previous
     default:
-      guard let index = Self.oneBasedIndex(from: argument) else { return nil }
+      guard let index = Int(oneBasedIndex: argument) else { return nil }
       self = .index(index)
     }
   }
@@ -27,11 +22,5 @@ public enum CyclicTarget: Codable, Equatable, Sendable {
       let offset = self == .next ? 1 : -1
       return items[(sourceIndex + offset + items.count) % items.count]
     }
-  }
-}
-
-extension Array {
-  func element(atOneBasedIndex index: Int) -> Element? {
-    indices.contains(index - 1) ? self[index - 1] : nil
   }
 }

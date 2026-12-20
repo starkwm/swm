@@ -15,7 +15,10 @@ struct RuleCommandHandlerTests {
     }
     #expect(send(.add(["label=test", "manage=off"])).ok)
     #expect(!send(.add(["label=test", "manage=on"])).ok)
-    #expect(!send(.add(["app=[", "manage=off"])).ok)
+    let invalid = send(.add(["manage=maybe"]))
+    #expect(!invalid.ok)
+    #expect(invalid.errorCode == .invalidRequest)
+    #expect(invalid.message == "invalid rule manage value: maybe")
     #expect(tiling.rules.count == 1)
     let listing = send(.list)
     #expect(listing.ok)

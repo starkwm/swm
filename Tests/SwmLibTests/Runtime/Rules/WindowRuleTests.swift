@@ -17,12 +17,12 @@ struct WindowRuleTests {
     ]
   )
   func parseRejectsMalformedMatchingAndManagementArguments(arguments: [String]) {
-    #expect(throws: IPCCommandError.self) { try WindowRule.parse(arguments: arguments) }
+    #expect(throws: WindowRuleError.self) { try WindowRule.parse(arguments: arguments) }
   }
 
   @Test("parse: lists accepted keys for an unknown key")
   func parseListsAcceptedKeysForAnUnknownKey() {
-    let error = #expect(throws: IPCCommandError.self) {
+    let error = #expect(throws: WindowRuleError.self) {
       try WindowRule.parse(arguments: ["manage=off", "application=Finder"])
     }
     #expect(
@@ -42,7 +42,7 @@ struct WindowRuleTests {
     ]
   )
   func parseRejectsInvalidPlacementArguments(arguments: [String]) {
-    #expect(throws: IPCCommandError.self) { try WindowRule.parse(arguments: arguments) }
+    #expect(throws: WindowRuleError.self) { try WindowRule.parse(arguments: arguments) }
   }
 
   @Test(
