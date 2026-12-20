@@ -192,13 +192,13 @@ public final class Tiling {
   }
 
   func animateFrame(_ frame: CGRect, for windowID: CGWindowID) -> Bool {
-    guard let frameReconciler, frameReconciler.animationEnabled else { return false }
-    frameReconciler.apply([windowID: frame])
+    guard frameReconciler?.animationEnabled == true else { return false }
+    run([.applyFrames([windowID: frame])])
     return true
   }
 
   func cancelAnimation(for windowID: CGWindowID) {
-    frameReconciler?.cancelAnimations(for: [windowID])
+    run([.cancelAnimations([windowID])])
   }
 
   func isInteractingWithWindow(_ windowID: CGWindowID) -> Bool {
@@ -206,12 +206,11 @@ public final class Tiling {
   }
 
   func prepareForSynchronousMutation(for windowID: CGWindowID) {
-    frameReconciler?.prepareForSynchronousMutation(for: windowID)
+    run([.prepareForSynchronousMutation(windowID)])
   }
 
   func cancelAnimations() {
-    frameReconciler?.cancelAnimations()
-    model.dwindleAttempts.removeAll()
+    update { $0.cancelAllAnimations(effects: &$1) }
   }
 
   func layoutState(for spaceID: UInt64) -> TilingLayoutState? {
@@ -261,6 +260,8 @@ public final class Tiling {
         frameReconciler?.cancelAnimations(for: windowIDs)
       case .cancelAllAnimations:
         frameReconciler?.cancelAnimations()
+      case .retainAnimatedWindows(let windowIDs):
+        frameReconciler?.retainWindows(windowIDs)
       case .prepareForSynchronousMutation(let windowID):
         frameReconciler?.prepareForSynchronousMutation(for: windowID)
       case .placeWindow(let placement, let windowID, let destination, let settings):

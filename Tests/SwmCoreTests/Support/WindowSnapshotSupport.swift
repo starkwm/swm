@@ -2,13 +2,18 @@ import CoreGraphics
 
 @testable import SwmCore
 
-func window(id: CGWindowID) -> TilingWindowSnapshot {
+func window(
+  id: CGWindowID,
+  displayID: String? = "display",
+  isMinimized: Bool = false,
+  isResizable: Bool = true
+) -> TilingWindowSnapshot {
   TilingWindowSnapshot(
     id: id,
-    displayID: "display",
+    displayID: displayID,
     subrole: "AXStandardWindow",
-    isMinimized: false,
+    isMinimized: isMinimized,
     isMovable: true,
-    isResizable: true
+    isResizable: isResizable
   )
 }
