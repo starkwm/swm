@@ -1,0 +1,12 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")"
+mkdir -p .build
+"${BLOOD:-$HOME/.blood/bin/blood}" build . --release --emit cdylib --emit-header .build/layout.h -o .build/libtiler.dylib
+core=../../Sources/SwmCore
+swiftc -O -whole-module-optimization -package-name swm \
+  -import-objc-header .build/layout.h -L.build -ltiler -Xlinker -rpath -Xlinker @executable_path \
+  "$core"/Tiling/Layouts/{DwindleLayout,MasterLayout,MonocleLayout,MasterPlacement,TilingGeometry,TilingTree,LayoutRatioChange}.swift \
+  "$core"/{Tiling/CycleDirection,Support/NumericChange,Spaces/SpaceSettings}.swift \
+  *.swift -o .build/compare
+exec .build/compare "$@"

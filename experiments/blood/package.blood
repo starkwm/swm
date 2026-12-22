@@ -1,0 +1,6 @@
+Package {
+    name: "tiler"
+    version: "0.0.0"
+    toolchain: "0.0.19"
+    ffi: Ffi { symbols: ["swm_layout", "swm_edit", "swm_resolve"] }
+}

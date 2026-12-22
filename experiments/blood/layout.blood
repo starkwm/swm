@@ -1,0 +1,209 @@
+namespace tiler
+
+@repr(C) @derive(Copy)
+pub struct Rect { x: f64, y: f64, w: f64, h: f64 }
+
+@repr(C) @derive(Copy)
+pub struct Node {
+    id: u32, direction: u32, left: u64, right: u64,
+    ratio: f64, width: f64, height: f64
+}
+
+@repr(C) @derive(Copy)
+pub struct Config {
+    mode: u32, edge: u32, minima: u32,
+    gap: f64, ratio: f64, top: f64, bottom: f64, left: f64, right: f64
+}
+
+fn flip(b: Rect, transpose: bool) -> Rect {
+    if transpose { Rect { x: b.y, y: b.x, w: b.h, h: b.w } } else { b }
+}
+
+fn preferred(space: f64, ratio: f64) -> f64 {
+    (space * ratio.max(0.1).min(0.9)).round()
+}
+
+fn allocate(space: f64, want: f64, a: f64, b: f64) -> f64 {
+    if a + b <= space { want.max(a).min(space - b) } else { want }
+}
+
+// Work along x for either axis. Children always receive screen coordinates.
+fn horizontal(n: Node, b: Rect) -> bool {
+    n.direction == 2 || (n.direction == 0 && b.w.abs() < b.h.abs())
+}
+
+fn divide(b: Rect, transpose: bool, gap: f64, length: f64) -> (Rect, Rect) {
+    let a = Rect { w: length, ..b }
+    let c = Rect { x: b.x + (length + gap), w: b.w.abs() - gap - length, ..b }
+    (flip(a, transpose), flip(c, transpose))
+}
+
+// Resolve automatic axes against the preferred split before moving it for minima.
+fn minimum(nodes: [Node], index: u64, bounds: Rect, gap: f64) -> Rect {
+    let n = nodes[index]
+    if n.id != 0 { return Rect { x: 0.0, y: 0.0, w: n.width, h: n.height } }
+    let t = horizontal(n, bounds)
+    let b = flip(bounds, t)
+    let parts = divide(b, t, gap, preferred(b.w - gap, n.ratio))
+    let a = flip(minimum(nodes, n.left, parts.0, gap), t)
+    let c = flip(minimum(nodes, n.right, parts.1, gap), t)
+    flip(Rect { w: a.w + gap + c.w, h: a.h.max(c.h), ..a }, t)
+}
+
+fn split(nodes: [Node], n: Node, bounds: Rect, cfg: Config) -> Option<(Rect, Rect)> {
+    let t = horizontal(n, bounds)
+    let b = flip(bounds, t)
+    let space = b.w - cfg.gap
+    let length = preferred(space, n.ratio)
+    if cfg.minima != 0 {
+        let parts = divide(b, t, cfg.gap, length)
+        let a = flip(minimum(nodes, n.left, parts.0, cfg.gap), t)
+        let c = flip(minimum(nodes, n.right, parts.1, cfg.gap), t)
+        length = allocate(space, length, a.w, c.w)
+    }
+    if length < 1.0 || space - length < 1.0 { return .None }
+    .Some(divide(b, t, cfg.gap, length))
+}
+
+fn dwindle(nodes: [Node], index: u64, bounds: Rect, cfg: Config, mut frames: [Rect]) -> bool {
+    let n = nodes[index]
+    if n.id != 0 {
+        frames[index] = bounds
+        return bounds.w >= 1.0 && bounds.h >= 1.0
+    }
+    let .Some(parts) = split(nodes, n, bounds, cfg) else { return false }
+    dwindle(nodes, n.left, parts.0, cfg, mut frames) &&
+        dwindle(nodes, n.right, parts.1, cfg, mut frames)
+}
+
+fn cross(n: Node, t: bool) -> f64 {
+    if t { n.width } else { n.height }
+}
+
+// Use frame.h for the current row length and frame.w for its original spare.
+fn rows(nodes: [Node], b: Rect, gap: f64, t: bool, mut frames: [Rect]) -> bool {
+    let count = (nodes.len() - 1).to_f64()
+    let room = b.h - gap * (count - 1.0)
+    if room < 0.0 { return false }
+    let needed = 0.0
+    let shortfall = 0.0
+    let spare = 0.0
+    let start = 0.0
+    for i in 1..nodes.len() {
+        let end = (room * i.to_f64() / count).round()
+        let length = end - start
+        start = end
+        let low = cross(nodes[i], t)
+        needed += low
+        shortfall += (low - length).max(0.0)
+        let extra = (length - low).max(0.0)
+        spare += extra
+        frames[i] = Rect { h: length, w: extra, ..b }
+    }
+    if needed <= room && shortfall > 0.0 {
+        let total = 0.0
+        for i in 1..nodes.len() {
+            let row = frames[i]
+            let raised = cross(nodes[i], t).max(row.h - (shortfall * row.w / spare).round())
+            frames[i].h = raised
+            total += raised
+        }
+        // Correct rounding in reverse order, only on original donors.
+        let correction = start - total
+        for j in 1..nodes.len() {
+            let i = nodes.len() - j
+            if frames[i].w > 0.0 {
+                let change = correction.max(cross(nodes[i], t) - frames[i].h)
+                frames[i].h += change
+                correction -= change
+                if correction == 0.0 { break }
+            }
+        }
+    }
+    let y = b.y
+    for i in 1..nodes.len() {
+        let length = frames[i].h
+        if length < 1.0 { return false }
+        frames[i] = flip(Rect { y, h: length, ..b }, t)
+        y += length + gap
+    }
+    true
+}
+
+fn master(nodes: [Node], bounds: Rect, cfg: Config, mut frames: [Rect]) -> bool {
+    let t = cfg.edge >= 2
+    let first = cfg.edge == 0 || cfg.edge == 2
+    let b = flip(bounds, t)
+    let space = b.w - cfg.gap
+    let stack: f64 = 0.0
+    for i in 1..nodes.len() {
+        stack = stack.max(cross(nodes[i], !t))
+    }
+    let length = allocate(space, preferred(space, cfg.ratio), cross(nodes[0], !t), stack)
+    if length < 1.0 || space - length < 1.0 { return false }
+    let x = if first { b.x } else { b.x + b.w - length }
+    frames[0] = flip(Rect { x, w: length, ..b }, t)
+    let sx = if first { x + length + cfg.gap } else { b.x }
+    rows(nodes, Rect { x: sx, w: space - length, ..b }, cfg.gap, t, mut frames)
+}
+
+// 1 = success, 2 = no usable layout, -1 = invalid buffer, 0 reserved for traps.
+@export("swm_layout")
+pub fn layout(config: [Config], input: [Rect], nodes: [Node], mut frames: [Rect]) -> i32 {
+    if config.len() != 1 || input.len() != 1 || frames.len() != nodes.len() { return -1 }
+    let cfg = config[0]
+    if cfg.mode > 2 || cfg.edge > 3 { return -1 }
+    if nodes.len() == 0 { return 1 }
+    let b = padded(input[0], cfg)
+    if b.w < 1.0 || b.h < 1.0 { return 2 }
+    if cfg.mode == 0 {
+        for i in 0..nodes.len() {
+            let n = nodes[i]
+            if n.id == 0 && (n.left >= i || n.right >= i) { return -1 }
+        }
+        if dwindle(nodes, nodes.len() - 1, b, cfg, mut frames) { return 1 }
+        return 2
+    }
+    if cfg.mode == 1 && nodes.len() > 1 {
+        if master(nodes, b, cfg, mut frames) { return 1 }
+        return 2
+    }
+    for i in 0..nodes.len() { frames[i] = b }
+    1
+}
+
+fn padded(raw: Rect, cfg: Config) -> Rect {
+    Rect {
+        x: raw.x + cfg.left, y: raw.y + cfg.top,
+        w: (raw.w - cfg.left - cfg.right).max(0.0),
+        h: (raw.h - cfg.top - cfg.bottom).max(0.0)
+    }
+}
+
+// Invisible branches retain their axes. A lone visible child inherits all
+// the parent's space. A failed split still records its own direction.
+fn resolve(nodes: [Node], i: u64, hidden: [u32], b: Rect, cfg: Config, mut out: [Node]) {
+    let n = nodes[i]
+    if n.id != 0 { return }
+    let a = visible(nodes, n.left, hidden)
+    let c = visible(nodes, n.right, hidden)
+    if !a || !c {
+        if a { resolve(nodes, n.left, hidden, b, cfg, mut out) }
+        if c { resolve(nodes, n.right, hidden, b, cfg, mut out) }
+        return
+    }
+    out[i].direction = if horizontal(n, b) { 2 } else { 1 }
+    let .Some(parts) = split(nodes, n, b, cfg) else { return }
+    resolve(nodes, n.left, hidden, parts.0, cfg, mut out)
+    resolve(nodes, n.right, hidden, parts.1, cfg, mut out)
+}
+
+@export("swm_resolve")
+pub fn resolve_axes(config: [Config], input: [Rect], nodes: [Node], hidden: [u32], mut out: [Node]) -> i64 {
+    if config.len() != 1 || input.len() != 1 || out.len() < nodes.len() { return -1 }
+    for i in 0..nodes.len() { out[i] = nodes[i] }
+    if nodes.len() > 0 {
+        resolve(nodes, nodes.len() - 1, hidden, padded(input[0], config[0]), config[0], mut out)
+    }
+    nodes.len().to_i64() + 1
+}
