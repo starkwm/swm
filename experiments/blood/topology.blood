@@ -1,0 +1,59 @@
+namespace tiler
+
+// Display tokens are interned by Swift. Zero means no display.
+@repr(C) @derive(Copy)
+pub struct Space { id: u64, display: u32, normal: u32 }
+
+fn matches(server: u32, display: u32, displays: [u32], single: bool) -> bool {
+    server == display || (single && !member(displays, server))
+}
+
+// Each space row starts with normal membership for one window. The remaining
+// columns use bits for existing, visible and selected layouts per display.
+@export("swm_topology")
+pub fn topology(spaces: [Space], visible_spaces: [Space], displays: [u32],
+                membership: [u64], current: u32, mut flags: [u32]) -> i32 {
+    if flags.len() != spaces.len() * (displays.len() + 1) { return -1 }
+    if spaces.len() == 0 { return 1 }
+    let server = spaces[0].display
+    let single = true
+    let count: u64 = 0
+    for s in spaces {
+        if s.display != server { single = false }
+        if s.normal != 0 {
+            for id in membership {
+                if s.id == id { count += 1 }
+            }
+        }
+    }
+    for v in visible_spaces {
+        if v.display != server { single = false }
+    }
+    for i in 0..spaces.len() {
+        let s = spaces[i]
+        let belongs = false
+        for id in membership {
+            if id == s.id { belongs = true }
+        }
+        let base = i * (displays.len() + 1)
+        flags[base] = if belongs && s.normal != 0 { 1 } else { 0 }
+        for j in 0..displays.len() {
+            let d = displays[j]
+            let bits: u32 = 0
+            if s.normal != 0 {
+                if matches(s.display, d, displays, single) {
+                    bits += 1
+                    if belongs && count == 1 && current == d { bits += 4 }
+                }
+                for v in visible_spaces {
+                    if v.id == s.id && matches(v.display, d, displays, single) {
+                        bits += 2
+                        break
+                    }
+                }
+            }
+            flags[base + j + 1] = bits
+        }
+    }
+    1
+}

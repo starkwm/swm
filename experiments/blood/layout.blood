@@ -149,7 +149,11 @@ fn master(nodes: [Node], bounds: Rect, cfg: Config, mut frames: [Rect]) -> bool 
 
 // 1 = success, 2 = no usable layout, -1 = invalid buffer, 0 reserved for traps.
 @export("swm_layout")
-pub fn layout(config: [Config], input: [Rect], nodes: [Node], mut frames: [Rect]) -> i32 {
+pub fn export_layout(config: [Config], input: [Rect], nodes: [Node], mut frames: [Rect]) -> i32 {
+    layout(config, input, nodes, mut frames)
+}
+
+fn layout(config: [Config], input: [Rect], nodes: [Node], mut frames: [Rect]) -> i32 {
     if config.len() != 1 || input.len() != 1 || frames.len() != nodes.len() { return -1 }
     let cfg = config[0]
     if cfg.mode > 2 || cfg.edge > 3 { return -1 }

@@ -10,7 +10,7 @@ experiments/blood/run --bench
 
 Set `BLOOD` to override the compiler path for the runner. The script builds a
 release dylib and its C header, then compiles the harness and the original
-SwmCore layout sources together with `swiftc -O -whole-module-optimization`.
+SwmCore sources together with `swiftc -O -whole-module-optimization`.
 Generated files stay under the experiment's ignored .build and .blood directories.
 The app, Swift package and daemon do not load Blood. The comparison needs
 neither a running daemon nor Accessibility access.
@@ -33,6 +33,34 @@ direction resolution and toggling, hidden siblings and whole-tree resets.
 The cases are maintained here by hand. New Swift tests are not automatically
 imported. A mismatch or ABI trap exits unsuccessfully.
 
+## Geometry, Space topology and command replay
+
+GeometryTests.swift checks directional selection (including alignment, distance
+and ID tie breaks), tolerance and largest intersection, numeric grid placement,
+display transfer, and screen coordinates. Frame mutations use simulated
+move and resize replies. The harness compares both the outcome and the exact
+operation order, including rollback after a failed second write.
+
+TopologyTests.swift compares normal Space membership, all and visible layout IDs,
+and the layout selected for a window. It covers separate and shared Spaces,
+disconnected displays, missing or ambiguous membership, fullscreen Spaces and
+64-bit IDs. The ABI uses nonzero display tokens in place of display strings.
+Each output row contains a membership flag followed by a bitmask per display
+(existing = 1, visible = 2, selected = 4).
+
+Replay.swift initializes a Swift TilingModel and a Blood layout from the same
+fixture. Each sequence encodes the tree once. Blood updates the persistent
+state and tree buffers in place, using separate scratch buffers for the active
+tree and frames. After every command, the harness compares the command's
+success or cycle target, current and pending focus, split directions and ratios,
+tree order, layout selection, master settings and the entire optional frame plan.
+The sequences include empty, single-window, partially omitted and fully omitted
+layouts, and bounds too small for a split. Cycle queries return an ID. A focus
+event records the actual change, just as in Swift.
+
+Run the same commands above for all phases. The benchmark still times only
+individual layout calls. It does not measure command replay.
+
 ## Boundary
 
 Swift owns all buffers. Blood's generated header describes each slice as a
@@ -54,9 +82,13 @@ and leaves the Blood runtime on one thread. No pointers survive the call.
 
 This is a private, trusted ABI for small trees, unique nonzero IDs, finite
 geometry and nonnegative gaps, padding and minima. It does not validate
-arbitrary graphs or limit recursion depth. Layout and edit calls are independent.
-Swift still owns model state, visibility policy, retries, command handling
-and platform integration. The harness checks the resulting tree and edit
+arbitrary graphs or limit recursion depth. The standalone layout and edit calls remain independent.
+The persistent `swm_step` call takes one visible tiled layout with fixed
+membership. Swift supplies omitted IDs each step. The call returns one plus
+the command result, reserving zero for traps. Replay covers Dwindle, Master
+and Monocle. Floating and fixed-size window handling, membership changes,
+multi-layout command dispatch, reconciliation, timers, ordered effects and
+platform integration remain in Swift. The harness checks the resulting tree and edit
 success, without returning a separate selected ratio to the caller.
 
 ## Timing

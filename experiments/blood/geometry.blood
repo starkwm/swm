@@ -1,0 +1,157 @@
+namespace tiler
+
+@derive(Copy)
+struct Rank { aligned: bool, along: f64, across: f64, id: u32 }
+
+fn better(a: Rank, b: Rank) -> bool {
+    if a.aligned != b.aligned { return a.aligned }
+    if a.along != b.along { return a.along < b.along }
+    if a.across != b.across { return a.across < b.across }
+    a.id < b.id
+}
+
+// Directions are left, right, up, down. Ignore branch slots in a layout plan.
+fn neighbor(nodes: [Node], frames: [Rect], id: u32, direction: u32) -> u32 {
+    let t = direction >= 2
+    let source = nodes.len()
+    for i in 0..nodes.len() {
+        if nodes[i].id == id { source = i }
+    }
+    if source == nodes.len() { return 0 }
+    let a = flip(frames[source], t)
+    let best = Rank { aligned: false, along: 0.0, across: 0.0, id: 0 }
+    for i in 0..nodes.len() {
+        let other = nodes[i].id
+        if other == 0 || other == id { continue }
+        let b = flip(frames[i], t)
+        let distance = (b.x + b.w / 2.0) - (a.x + a.w / 2.0)
+        let along = if direction == 0 || direction == 2 { -distance } else { distance }
+        if along <= 0.0 { continue }
+        let across = ((b.y + b.h / 2.0) - (a.y + a.h / 2.0)).abs()
+        let aligned = (a.y + a.h).min(b.y + b.h) > a.y.max(b.y)
+        let rank = Rank { aligned, along, across, id: other }
+        if best.id == 0 || better(rank, best) { best = rank }
+    }
+    best.id
+}
+
+@export("swm_neighbor")
+pub fn find_neighbor(nodes: [Node], frames: [Rect], id: u32, direction: u32) -> u64 {
+    if nodes.len() != frames.len() || direction > 3 { return 0 }
+    neighbor(nodes, frames, id, direction).to_u64() + 1
+}
+
+fn axis(origin: f64, length: f64, gap: f64, count: i64, index: i64, span: i64) -> (f64, f64) {
+    if count <= 0 || length <= 0.0 { return (origin, 0.0) }
+    let start = if index < 0 { 0 } else if index >= count { count - 1 } else { index }
+    let size = if span < 1 { 1 } else if span > count - start { count - start } else { span }
+    if size == count { return (origin, length) }
+    let cell = (length - gap * (count - 1).to_f64()) / count.to_f64()
+    if cell <= 0.0 { return (origin, 0.0) }
+    (origin + start.to_f64() * (cell + gap), size.to_f64() * cell + (size - 1).to_f64() * gap)
+}
+
+@export("swm_grid")
+pub fn grid(config: [Config], spec: [i64], mut frame: [Rect]) -> i32 {
+    if config.len() != 1 || spec.len() != 6 || frame.len() != 1 { return -1 }
+    if !usable(frame[0]) { return 2 }
+    let b = padded(frame[0], config[0])
+    let x = axis(b.x, b.w, config[0].gap, spec[0], spec[2], spec[4])
+    let y = axis(b.y, b.h, config[0].gap, spec[1], spec[3], spec[5])
+    if x.1 <= 0.0 || y.1 <= 0.0 { return 2 }
+    frame[0] = Rect { x: x.0, y: y.0, w: x.1, h: y.1 }
+    if !usable(frame[0]) { return 2 }
+    1
+}
+
+fn transfer(a: Rect, source: Rect, target: Rect) -> (f64, f64) {
+    let size = a.w.min(target.w)
+    let progress = if source.w > a.w {
+        ((a.x - source.x) / (source.w - a.w)).max(0.0).min(1.0)
+    } else { 0.0 }
+    let x = target.x + progress * (target.w - size)
+    (x.max(target.x).min(target.x + target.w - size), size)
+}
+
+// Transfer, accessibility conversion, then visible frame with no/bottom/left/right dock.
+@export("swm_frame")
+pub fn adjust(op: u32, mut frames: [Rect]) -> i32 {
+    if frames.len() != 3 || op > 5 { return -1 }
+    let a = frames[0]
+    let b = frames[1]
+    let c = frames[2]
+    if op == 0 {
+        let x = transfer(a, b, c)
+        let y = transfer(flip(a, true), flip(b, true), flip(c, true))
+        frames[0] = Rect { x: x.0, y: y.0, w: x.1, h: y.1 }
+    } else if op == 1 {
+        frames[0] = Rect { y: b.y + b.h - (a.y + a.h), ..a }
+    } else if op == 3 {
+        frames[0] = Rect { y: b.y, h: a.y + a.h - b.y, ..a }
+    } else if op == 4 {
+        frames[0] = Rect { x: b.x, w: a.x + a.w - b.x, ..a }
+    } else if op == 5 {
+        frames[0] = Rect { w: b.x + b.w - a.x, ..a }
+    }
+    1
+}
+
+// Simulate platform replies. Trace codes: resize, move, restore size, restore origin.
+@export("swm_mutation")
+pub fn mutation(frames: [Rect], early: u32, replies: [u32], mut trace: [u32]) -> i32 {
+    if frames.len() != 2 || replies.len() != 3 || trace.len() != 3 { return -1 }
+    let a = frames[0]
+    let b = frames[1]
+    let resize = a.w != b.w || a.h != b.h
+    let relocate = a.x != b.x || a.y != b.y
+    if early != 0 && resize && relocate && (b.w > a.w || b.h > a.h) {
+        trace[0] = 2
+        if replies[0] == 0 { return 4 }
+        trace[1] = 1
+        if replies[1] != 0 { return 1 }
+        trace[2] = 4
+        return if replies[2] != 0 { 2 } else { 3 }
+    }
+    if resize {
+        trace[0] = 1
+        if replies[0] == 0 { return 2 }
+    }
+    if relocate {
+        let i: u64 = if resize { 1 } else { 0 }
+        trace[i] = 2
+        if replies[i] == 0 {
+            if !resize { return 4 }
+            trace[2] = 3
+            return if replies[2] != 0 { 4 } else { 5 }
+        }
+    }
+    1
+}
+
+fn usable(b: Rect) -> bool {
+    b.x.is_finite() && b.y.is_finite() && b.w.is_finite() && b.h.is_finite() && b.w > 0.0 && b.h > 0.0
+}
+
+// Slots hold the largest intersection's one-based index, then one tolerance
+// match per candidate. A zero index denotes an empty candidate list.
+@export("swm_compare")
+pub fn compare_rects(input: [Rect], tolerance: f64, mut output: [u64]) -> i32 {
+    if input.len() == 0 || input.len() != output.len() { return -1 }
+    let a = input[0]
+    let largest: f64 = -1.0
+    output[0] = 0
+    for i in 1..input.len() {
+        let b = input[i]
+        let width = (a.x + a.w).min(b.x + b.w) - a.x.max(b.x)
+        let height = (a.y + a.h).min(b.y + b.h) - a.y.max(b.y)
+        let area = width.max(0.0) * height.max(0.0)
+        if area > largest {
+            largest = area
+            output[0] = i
+        }
+        let close = (a.x - b.x).abs() <= tolerance && (a.y - b.y).abs() <= tolerance &&
+                    (a.w - b.w).abs() <= tolerance && (a.h - b.h).abs() <= tolerance
+        output[i] = if close { 1 } else { 0 }
+    }
+    1
+}

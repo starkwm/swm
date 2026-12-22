@@ -1,0 +1,157 @@
+namespace tiler
+
+// Caller-owned storage persists across calls. Only Blood mutates the layout.
+@repr(C)
+pub struct State {
+    config: Config, bounds: Rect, split: f64, focus: u32, pending: u32, preserve: u32,
+    used: u64, planned: i32
+}
+
+fn copy_nodes(src: [Node], mut dst: [Node]) {
+    for i in 0..src.len() { dst[i] = src[i] }
+}
+
+// Rebuild in traversal order, even after a subtree swap changed child indices.
+fn project(tree: [Node], hidden: [u32], mut active: [Node], flat: bool) -> u64 {
+    if tree.len() == 0 { return 0 }
+    let count = rebuild(tree, tree.len() - 1, hidden, 0, 0, 0.0, mut active, 0)
+    if !flat { return count }
+    let used: u64 = 0
+    for i in 0..count {
+        let n = active[i]
+        if n.id != 0 {
+            active[used] = n
+            used += 1
+        }
+    }
+    used
+}
+
+fn plan(mut state: State, mut tree: [Node], hidden: [u32], mut active: [Node], mut frames: [Rect]) {
+    let cfg = state.config
+    if cfg.mode == 0 && state.preserve != 0 && tree.len() > 0 {
+        copy_nodes(tree, mut active)
+        resolve(tree, tree.len() - 1, hidden, padded(state.bounds, cfg), cfg, mut active)
+        copy_nodes(active, mut tree)
+    }
+    let count = project(tree, hidden, mut active, cfg.mode != 0)
+    state.used = count
+    state.planned = layout([cfg], [state.bounds], active[..count], mut frames[..count])
+}
+
+fn cycle(active: [Node], id: u32, previous: bool) -> u32 {
+    let count = active.len()
+    if count == 0 { return 0 }
+    if id == 0 { return if previous { active[count - 1].id } else { active[0].id } }
+    if count == 1 { return 0 }
+    for i in 0..count {
+        if active[i].id == id {
+            let offset = if previous { count - 1 } else { 1 }
+            return active[(i + offset) % count].id
+        }
+    }
+    0
+}
+
+fn ratio(base: f64, amount: f64, relative: bool) -> f64 {
+    let next = if relative { base + amount } else { amount }
+    next.max(0.1).min(0.9)
+}
+
+@derive(Copy, Eq)
+enum Action {
+    Focus, Cycle, SwapOrder, SwapMaster, SwapDirection, Select,
+    MasterRatio, SplitRatio, Preserve, Placement, Rotate, LocalRatio, Toggle, SwapSplit
+}
+
+// Opcodes match Action in Replay.swift. A zero result means ignored.
+// Cycle queries return a window ID. Other successful commands return one.
+fn command(mut s: State, mut tree: [Node], hidden: [u32], mut scratch: [Node], mut frames: [Rect],
+           op: Action, id: u32, arg: u32, value: f64) -> u32 {
+    let mode = s.config.mode
+    let known = tree.len() > 0 && id != 0 && contains(tree, tree.len() - 1, id)
+    if op == .Focus {
+        s.pending = if known { 0 } else { id }
+        if !known { return 0 }
+        s.focus = id
+    } else if op == .Cycle || op == .SwapOrder || op == .SwapMaster || op == .SwapDirection {
+        let count = if op == .SwapDirection { 0 } else { project(tree, hidden, mut scratch, true) }
+        let other: u32 = 0
+        if op == .SwapMaster {
+            if mode != 1 || count == 0 { return 0 }
+            other = scratch[0].id
+        } else if op == .SwapDirection {
+            plan(mut s, mut tree, hidden, mut scratch, mut frames)
+            if s.planned != 1 { return 0 }
+            other = neighbor(scratch[..s.used], frames[..s.used], id, arg)
+        } else {
+            let from_id = if op == .Cycle && !known { 0 } else { id }
+            other = cycle(scratch[..count], from_id, arg != 0)
+            if op == .Cycle { return other }
+        }
+        if !known || other == 0 { return 0 }
+        // Swap the complete leaf so minimum sizes follow window IDs.
+        let a: u64 = 0
+        let b: u64 = 0
+        for i in 0..tree.len() {
+            if tree[i].id == id { a = i }
+            if tree[i].id == other { b = i }
+        }
+        let old = tree[a]
+        tree[a] = tree[b]
+        tree[b] = old
+        s.focus = id
+    } else if op == .Select {
+        s.config.mode = arg
+    } else if op == .MasterRatio {
+        s.config.ratio = ratio(s.config.ratio, value, arg != 0)
+    } else if op == .SplitRatio {
+        s.split = ratio(s.split, value, arg != 0)
+        for node in mut tree {
+            if node.id == 0 { node.ratio = s.split }
+        }
+    } else if op == .Preserve {
+        s.preserve = arg
+        if arg == 0 {
+            for node in mut tree { node.direction = 0 }
+        }
+    } else if op == .Placement {
+        s.config.edge = arg
+    } else if op == .Rotate {
+        let edges: [u32; 4] = [2, 3, 1, 0]
+        let turns: u64 = if arg == 0 { 1 } else { 3 }
+        for _ in 0..turns { s.config.edge = edges[s.config.edge.to_u64()] }
+    } else if op == .LocalRatio || op == .Toggle || op == .SwapSplit {
+        if !known || mode != 0 || (op == .Toggle && s.preserve == 0) { return 0 }
+        let code: u32 = if op == .LocalRatio { 2 + arg } else if op == .Toggle { 4 } else { 5 }
+        if edit(tree, hidden, code, id, 0, value, mut scratch) < 0 { return 0 }
+        copy_nodes(scratch, mut tree)
+    } else { return 0 }
+    1
+}
+
+@export("swm_step")
+pub fn step(mut state: [State], mut tree: [Node], hidden: [u32], mut active: [Node], mut frames: [Rect],
+            op: u32, id: u32, arg: u32, value: f64) -> i64 {
+    if state.len() != 1 || tree.len() != active.len() || tree.len() != frames.len() { return -1 }
+    let action: Action = match op {
+        0 => .Focus,
+        1 => .Cycle,
+        2 => .SwapOrder,
+        3 => .SwapMaster,
+        4 => .SwapDirection,
+        5 => .Select,
+        6 => .MasterRatio,
+        7 => .SplitRatio,
+        8 => .Preserve,
+        9 => .Placement,
+        10 => .Rotate,
+        11 => .LocalRatio,
+        12 => .Toggle,
+        13 => .SwapSplit,
+        _ => return -1
+    }
+    let result = command(mut state[0], mut tree, hidden, mut active, mut frames, action, id, arg, value)
+    plan(mut state[0], mut tree, hidden, mut active, mut frames)
+    result.to_i64() + 1
+}

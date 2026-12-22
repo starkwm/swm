@@ -19,6 +19,8 @@ print(
   "Matched \(cases.count) layouts including \(rejected) nil results, and \(checkTrees()) tree edits"
 )
 
+print("Matched \(checkGeometry()) geometry and \(checkTopology()) topology cases")
+print("Matched \(checkReplay()) persistent command steps")
 if CommandLine.arguments.contains("--bench") {
   benchmark()
 }

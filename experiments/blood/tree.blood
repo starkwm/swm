@@ -59,7 +59,12 @@ fn rebuild(nodes: [Node], i: u64, remove: [u32], anchor: u32, id: u32, ratio: f6
 // Trusted postorder input from the Swift harness. Return count + 1,
 // -1 for inapplicable edits and zero only for runtime traps.
 @export("swm_edit")
-pub fn edit(nodes: [Node], hidden: [u32], op: u32, target: u32, other: u32,
+pub fn export_edit(nodes: [Node], hidden: [u32], op: u32, target: u32, other: u32,
+            value: f64, mut out: [Node]) -> i64 {
+    edit(nodes, hidden, op, target, other, value, mut out)
+}
+
+fn edit(nodes: [Node], hidden: [u32], op: u32, target: u32, other: u32,
             value: f64, mut out: [Node]) -> i64 {
     let count = nodes.len()
     if count == 0 || out.len() < count || (op == 0 && target == 0) { return -1 }

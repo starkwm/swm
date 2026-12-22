@@ -58,17 +58,8 @@ func checkTrees() -> Int {
     let label = "\(edit) target \(target) hiding \(hiding)"
     precondition(count == -1 || (1...Int64(capacity + 1)).contains(count), label)
     precondition((count > 0) == applied, label)
-    func decode(_ i: Int) -> TilingTree {
-      let node = output[i]
-      if node.id != 0 { return .leaf(node.id) }
-      precondition(node.left < i && node.right < i && node.direction <= 2, label)
-      let axis: TilingSplitDirection? = [nil, .vertical, .horizontal][Int(node.direction)]
-      return .branch(
-        decode(Int(node.left)), decode(Int(node.right)),
-        split: .init(ratio: node.ratio, direction: axis))
-    }
     if applied {
-      let actual = count == 1 ? nil : decode(Int(count) - 2)
+      let actual = count == 1 ? nil : decodeTree(output, Int(count) - 2)
       precondition(actual == expected, label)
     }
     checks += 1
@@ -100,4 +91,14 @@ func checkTrees() -> Int {
     }
   }
   return checks
+}
+
+func decodeTree(_ output: [tiler_Node], _ i: Int) -> TilingTree {
+  let node = output[i]
+  if node.id != 0 { return .leaf(node.id) }
+  precondition(node.left < i && node.right < i && node.direction <= 2)
+  let axis: TilingSplitDirection? = [nil, .vertical, .horizontal][Int(node.direction)]
+  return .branch(
+    decodeTree(output, Int(node.left)), decodeTree(output, Int(node.right)),
+    split: .init(ratio: node.ratio, direction: axis))
 }
