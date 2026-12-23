@@ -101,6 +101,10 @@ fn place(w: Facts, slots: [Slot], spaces: [Space], targets: [u32], deferred: boo
     d.request = p
     // Failed writes count as attempted. Only a deferral permits a retry.
     if deferred { return }
+    complete(p, mut d)
+}
+
+fn complete(p: Placement, mut d: Decision) {
     d.moved = 1
     if p.display != 0 {
         d.applied.display = p.display
@@ -115,5 +119,12 @@ pub fn rules_for_window(rules: [Rule], facts: [Facts], slots: [Slot], spaces: [S
     if facts.len() != 1 || result.len() != 1 { return -1 }
     decide(rules, facts[0], mut result[0])
     place(facts[0], slots, spaces, targets, deferred != 0, mut result[0])
+    1
+}
+
+@export("swm_complete")
+pub fn placement_reply(mut decision: [Decision], placement: [Placement], deferred: u32) -> i32 {
+    if decision.len() != 1 || placement.len() != 1 { return -1 }
+    if deferred == 0 { complete(placement[0], mut decision[0]) }
     1
 }

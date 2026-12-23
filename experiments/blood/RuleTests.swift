@@ -149,3 +149,12 @@ extension Array where Element == Field {
     value(7).flatMap(RuleDisplayTarget.init(argument:))
   }
 }
+
+extension RuleTable {
+  func encodePlacement(_ p: WindowRulePlacement) -> tiler_Placement {
+    .init(
+      grid: p.grid.flatMap { grids.firstIndex(of: $0) }.map { UInt32($0 + 1) } ?? 0,
+      display: p.display.flatMap { displays.firstIndex(of: $0) }.map { UInt32($0 + 1) } ?? 0,
+      space: UInt32(p.space ?? 0))
+  }
+}

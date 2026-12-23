@@ -6,6 +6,6 @@ Package {
         "swm_layout", "swm_edit", "swm_resolve", "swm_neighbor", "swm_grid",
         "swm_frame", "swm_mutation", "swm_topology", "swm_step", "swm_compare",
         "swm_rules", "swm_classify", "swm_fit", "swm_layouts", "swm_animations",
-        "swm_parse", "swm_plan"
+        "swm_parse", "swm_plan", "swm_event", "swm_attempt", "swm_complete", "swm_control"
     ] }
 }

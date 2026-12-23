@@ -23,6 +23,7 @@ print("Matched \(checkGeometry()) geometry and \(checkTopology()) topology cases
 print("Matched \(checkReplay()) persistent command steps")
 print("Matched \(checkParsing()) parser cases and \(try checkRules()) rule cases")
 print("Matched \(try checkReconciliation()) reconciliation snapshots")
+print("Matched \(try checkEvents()) event updates")
 if CommandLine.arguments.contains("--bench") {
   benchmark()
 }

@@ -1,26 +1,26 @@
 import CoreGraphics
 
-private let dispositions: [WindowDisposition?] = [
+let dispositions: [WindowDisposition?] = [
   nil, .pending, .excluded(.unsupportedSubrole), .excluded(.notMovable), .floating(.notResizable),
   .floating(.multipleSpaces), .floating(.dialog), .excluded(.minimized), .tiled,
   .excluded(.nativeFullscreen),
 ]
 
-private let displays = ["A", "B"]
-private let keys = [10, 11, 12].flatMap { space in
+let displays = ["A", "B"]
+let keys = [10, 11, 12].flatMap { space in
   displays.map { TilingLayoutID(spaceID: UInt64(space), displayID: $0) }
 }
 
-private func token(_ display: String?) -> UInt32 {
+func token(_ display: String?) -> UInt32 {
   guard let display else { return 0 }
   return displays.firstIndex(of: display).map { UInt32($0 + 1) } ?? 3
 }
 
-private func key(_ slot: UInt32) -> TilingLayoutID? { slot == 0 ? nil : keys[Int(slot) - 1] }
+func key(_ slot: UInt32) -> TilingLayoutID? { slot == 0 ? nil : keys[Int(slot) - 1] }
 
 // Reuse the phase 2 Blood topology computation. No Swift model decisions
 // are fed back into the experimental layouts.
-private struct Snapshot {
+struct Snapshot {
   let topology: SpaceTopology
   let spaces: [tiler_Space]
   let visible: [tiler_Space]
@@ -71,18 +71,32 @@ private struct Snapshot {
   }
 }
 
-private struct Layout {
+struct Layout {
   var nodes = [tiler_Node]()
   var focus: UInt32 = 0
   var settings: TilingLayoutSettings
 
-  mutating func plan(_ rows: [tiler_Assignment], slot: UInt32, bounds: CGRect) -> Frames? {
+  mutating func plan(
+    _ rows: [tiler_Assignment], slot: UInt32, bounds: CGRect, spacing: SpaceSettings = .defaults,
+    minima: [UInt32: CGSize] = [:]
+  ) -> Frames? {
     let n = nodes.count
     var active = Array(repeating: tiler_Node(), count: n)
     var frames = Array(repeating: tiler_Rect(), count: n)
     var hidden = Array(repeating: UInt32(0), count: rows.count)
     var state = tiler_State()
     state.bounds = tiler_Rect(bounds)
+    state.config.gap = Double(spacing.gap)
+    state.config.top = Double(spacing.padding.top)
+    state.config.bottom = Double(spacing.padding.bottom)
+    state.config.left = Double(spacing.padding.left)
+    state.config.right = Double(spacing.padding.right)
+    state.config.minima = flag(!minima.isEmpty)
+    for i in nodes.indices where nodes[i].id != 0 {
+      let size = minima[nodes[i].id] ?? .zero
+      nodes[i].width = size.width
+      nodes[i].height = size.height
+    }
     state.config.mode = modes.firstIndex(of: settings.selection).map(UInt32.init)!
     state.config.edge = edges.firstIndex(of: settings.masterPlacement).map(UInt32.init)!
     state.config.ratio = settings.masterRatio
@@ -113,25 +127,18 @@ private struct Layout {
 
 private struct Session {
   var model = TilingModel()
-  var table = RuleTable()
-  var layouts = [TilingLayoutID: Layout]()
-  var prior = [UInt32: UInt32]()
-  var decisions = [UInt32: tiler_Decision]()
-  var moving = Set<UInt32>()
-  var pending: UInt32 = 0
-  var last: SpaceTopology?
+  var machine = EventMachine()
   var checks = 0
 
   init() {
     model.defaults.selection = .dwindle
     model.defaults.splitRatio = 0.6
+    machine.defaults = model.defaults.settings
   }
 
   mutating func focus(_ id: UInt32) {
     model.windowDidFocus(id)
-    pending = 0
-    if decisions[id]?.floating == 1 { return }
-    if let k = key(prior[id] ?? 0) { layouts[k]?.focus = id } else { pending = id }
+    _ = machine.update(.windowFocused(id))
   }
 
   mutating func run(
@@ -141,18 +148,9 @@ private struct Session {
   ) {
     let label = "snapshot \(checks)"
     let snap = Snapshot(topology)
-    let n = keys.count
-    let slots = zip(keys, snap.flags()).map { k, bits in
-      tiler_Slot(
-        space: k.spaceID, display: token(k.displayID), available: bits & 1,
-        visible: (bits >> 1) & 1,
-        floating: flag((layouts[k]?.settings.selection ?? model.defaults.selection) == .float))
-    }
-    let previous = keys.map { flag(layouts[$0] != nil) }
-    var sources = Array(repeating: UInt32(0), count: n)
-    requireParity(
-      swm_layouts(slots, n, snap.spaces, snap.spaces.count, previous, n, &sources, n) == 1, label)
-    model.rules = table.rules
+    machine.manual = manual
+    machine.output = TilingUpdate()
+    model.rules = machine.table.rules
     for w in windows { model.windows[w.id, default: WindowRecord()].manualFloating = manual[w.id] }
     let start = model.beginReconcile(windows: windows, topology: topology)
     var effects = [TilingEffect]()
@@ -160,105 +158,46 @@ private struct Session {
       interactingWindowIDs: interacting, spaceIDs: snap.spaces.map(\.id), displayIDs: displays)
     model.applyRulePlacements(
       start.actions, windows: windows, topology: topology, context: context, effects: &effects)
+    _ = machine.begin(.init(windows: windows, topology: topology, placementContext: context))
+    requireParity(
+      machine.output.effects == effects && machine.moving == model.movingWindowIDs,
+      label + " placements")
     for case .placeWindow(let p, let id, _, _) in effects {
       model.finishRulePlacement(p, for: id, result: reply)
+      machine.complete(p, id, reply)
     }
     let placed = model.takeRuleMovedWindowIDs()
-    var requests = [TilingEffect]()
-    let targets = table.targets(in: displays)
-    var next = [UInt32: tiler_Decision]()
-    for w in windows.sorted(by: { $0.id < $1.id }) {
+    for w in windows {
       let id = w.id
-      let rules = table.encode(w)
-      var facts = snap.facts(
-        w, previous: prior[id] ?? 0, moving: moving.contains(id),
-        interacting: interacting.contains(id), manual: manual[id])
-      var d = decisions[id] ?? tiler_Decision()
-      requireParity(
-        swm_rules(
-          rules, rules.count, &facts, 1, slots, n, snap.spaces, snap.spaces.count, targets,
-          targets.count, flag(reply == .deferred), &d, 1) == 1, label)
-      next[id] = d
+      let d = machine.decisions[id]!
       let record = model.windows[id]!
       requireParity(
-        table.decode(d.applied) == (record.appliedPlacement ?? .init())
-          && placed.contains(id) == (d.moved != 0), "\(label) applied \(id)")
+        machine.table.decode(d.applied) == (record.appliedPlacement ?? .init())
+          && placed.contains(id) == (d.moved != 0), label + " applied")
       requireParity(
         d.floating == flag(record.floatingOverride) && d.manage == policy(start.actions[id]?.manage)
-          && table.decode(d.desired) == start.actions[id]?.placement, "\(label) rules \(id)")
-      let p = table.decode(d.request)
-      if !p.isEmpty { requests.append(.prepareForSynchronousMutation(id)) }
-      if let index = p.space {
-        requests.append(.moveToSpace(id, index: index))
-        moving.insert(id)
-      } else if let dest = key(d.destination) {
-        requests.append(.placeWindow(p, id, destination: dest, settings: .defaults))
-      }
+          && machine.table.decode(d.desired) == start.actions[id]?.placement, label + " rules")
     }
-    requireParity(
-      requests == effects && moving == model.movingWindowIDs,
-      "\(label) requests \(requests) expected \(effects)")
-    let oldDecisions = decisions
-    decisions = next
     let live = after ?? windows
-    let facts = live.map {
-      snap.facts(
-        $0, previous: prior[$0.id] ?? 0, moving: moving.contains($0.id), interacting: false,
-        manual: manual[$0.id])
-    }
-    let count = live.count
-    let resolved = live.map { decisions[$0.id]! }
-    var rows = Array(repeating: tiler_Assignment(), count: count)
-    requireParity(swm_classify(facts, count, resolved, count, sources, n, &rows, count) == 1, label)
     effects.removeAll()
     model.reconcile(
       start, windows: live, topology: topology, placedWindowIDs: placed, effects: &effects)
-    // Compare the two ordered reconciliation effects, including IDs that closed.
-    let ids = Array(
-      Set(prior.keys).union(live.map(\.id)).union(last?.spaceIDsByWindowID.keys.map { $0 } ?? [])
-    ).sorted()
-    let minimized = Set(live.filter(\.isMinimized).map(\.id))
-    let changes = ids.map { id in
-      tiler_Change(
-        previous: prior[id] ?? 0, floating: oldDecisions[id]?.floating ?? 0,
-        membership_changed: flag(last?.spaceIDsByWindowID[id] != topology.spaceIDsByWindowID[id]),
-        minimized: flag(minimized.contains(id)), moved: decisions[id]?.moved ?? 0)
-    }
-    let allRows = ids.map { id in rows.first(where: { $0.id == id }) ?? tiler_Assignment() }
-    let changed =
-      last.map {
-        $0.displaysByID != topology.displaysByID
-          || $0.visibleSpaceIDByDisplayID != topology.visibleSpaceIDByDisplayID
-          || $0.spacesByID != topology.spacesByID
-      } ?? false
-    var bits = Array(repeating: UInt32(0), count: ids.count)
-    let status = swm_animations(
-      changes, ids.count, allRows, ids.count, flag(changed), &bits, ids.count)
-    requireParity(status == 1 || status == 2, label)
-    func marked(_ bit: UInt32) -> Set<UInt32> {
-      Set(zip(ids, bits).compactMap { id, mask in mask & bit == 0 ? nil : id })
-    }
-    let cancel: TilingEffect = status == 2 ? .cancelAllAnimations : .cancelAnimations(marked(1))
+    machine.output = TilingUpdate()
+    machine.finish(.init(windows: live, topology: topology))
     requireParity(
-      effects == [cancel, .retainAnimatedWindows(marked(2))],
-      "\(label) animation effects \(effects)")
-    last = topology
-    prior.removeAll()
+      machine.output.effects == effects + [.reconciled(liveWindowIDs: Set(live.map(\.id)))],
+      label + " effects")
+    let rows = machine.rows
     for a in rows {
       let record = model.windows[a.id]!
       requireParity(
         record.disposition == dispositions[Int(a.kind)] && record.layoutID == key(a.layout)
           && record.fixedSizeLayoutID == key(a.fixed), "\(label) disposition \(a.id)")
-      prior[a.id] = a.layout
     }
-    requireParity(Set(model.windows.keys) == Set(prior.keys), label)
-    var updated = [TilingLayoutID: Layout]()
-    for (i, k) in keys.enumerated() where sources[i] != 0 {
-      let source = Int(sources[i]) - 1
-      let settings = source == n ? model.defaults.settings : layouts[keys[source]]!.settings
-      var state = layouts[k] ?? Layout(settings: settings)
-      state.fit(rows, slot: UInt32(i + 1), pending: pending)
-      let visible = slots[i].visible != 0 && settings.selection != .float
+    requireParity(Set(model.windows.keys) == Set(machine.prior.keys), label)
+    for (i, k) in keys.enumerated() {
+      guard var state = machine.layouts[k] else { continue }
+      let visible = machine.visible.contains(k) && state.settings.selection != .float
       let actual =
         visible
         ? state.plan(
@@ -271,17 +210,15 @@ private struct Session {
         reference.tree == tree && reference.settings == state.settings
           && reference.omittedWindowIDs == omitted
           && state.focus == (reference.focusedWindowID ?? 0), "\(label) layout \(k)")
-      updated[k] = state
+      machine.layouts[k] = state
     }
-    layouts = updated
-    requireParity(Set(layouts.keys) == Set(model.layouts.keys), label)
-    if prior[pending] != 0 || decisions[pending]?.floating == 1 { pending = 0 }
-    requireParity((model.pendingFocusedWindowID ?? 0) == pending, label)
+    requireParity(Set(machine.layouts.keys) == Set(model.layouts.keys), label)
+    requireParity((model.pendingFocusedWindowID ?? 0) == machine.pending, label)
     checks += 1
   }
 }
 
-private func window(
+func window(
   _ id: UInt32, _ display: String? = "A", title: String? = nil,
   minimized: Bool = false, dialog: Bool = false, missing: Bool = false, movable: Bool = true,
   resizable: Bool = true, standard: Bool = true
@@ -293,7 +230,7 @@ private func window(
     app: "Editor", title: title)
 }
 
-private func world(
+func world(
   _ windows: [TilingWindowSnapshot], _ membership: [UInt32: Set<UInt64>] = [:],
   screens: [String] = displays, shared: Bool = false, hidden: Bool = false
 ) -> SpaceTopology {
@@ -339,7 +276,7 @@ func checkReconciliation() throws -> Int {
   session.run(base, world(base, screens: ["A"], shared: true))
   let first = keys[0]
   session.model.layouts[first]?.selection = .master
-  session.layouts[first]?.settings = session.model.layouts[first]!.settings
+  session.machine.layouts[first]?.settings = session.model.layouts[first]!.settings
   let split = base + [window(4, "B")]
   session.run(split, world(split, [4: [10]], shared: true))
   session.run(split, world(split))
@@ -360,32 +297,32 @@ func checkReconciliation() throws -> Int {
       window(5, title: "Doc"), window(2, title: "Doc"), window(3, title: "Prefs", dialog: true),
     ]
     let rules = [["title=Doc", grid, "display=2"], ["title=Prefs", "manage=on"]]
-    try s.table.load(rules)
+    try s.machine.table.load(rules)
     s.run(windows, world(windows, hidden: true))
     s.run(windows, world(windows), interacting: [2, 5])
     s.run(windows, world(windows), reply: result)
     s.run(windows, world(windows), manual: [5: true, 2: true])
     s.run(windows, world(windows), manual: [5: true, 2: true])
-    try s.table.load([["title=Doc", grid, "manage=off", "display=99"]])
+    try s.machine.table.load([["title=Doc", grid, "manage=off", "display=99"]])
     s.run(windows, world(windows), manual: [5: false])
-    try s.table.load([["title=Doc", grid, "manage=off"]])
+    try s.machine.table.load([["title=Doc", grid, "manage=off"]])
     let blocked = [
       window(5, title: "Doc", minimized: true), window(2, title: "Doc", resizable: false),
       windows[2],
     ]
     s.run(blocked, world(blocked))
     s.run(windows, world(windows), manual: [5: false])
-    try s.table.load([])
+    try s.machine.table.load([])
     s.run(windows, world(windows))
-    try s.table.load(rules)
+    try s.machine.table.load(rules)
     let moved = [window(5, "B"), window(2, "B"), windows[2]]
     s.run(windows, world(windows, shared: true), after: moved)
     for index in [3, 99, 1, 2] {
-      try s.table.load([["title=Doc", "space=\(index)", grid, "manage=off"]])
+      try s.machine.table.load([["title=Doc", "space=\(index)", grid, "manage=off"]])
       s.run(windows, world(windows))
       s.run(windows, world(windows))
     }
-    s.moving.removeAll()
+    s.machine.moving.removeAll()
     s.model.movingWindowIDs.removeAll()
     s.run(moved, world(moved))
     total += s.checks

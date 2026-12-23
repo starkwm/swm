@@ -1,0 +1,309 @@
+namespace tiler
+
+// The bridge owns variable-length payloads (sets, snapshots, follow-ups).
+// Each input can produce several ordered operations. Some, like begin, feed
+// a continuation back into the reducer before the final poll synchronization.
+@repr(C) @derive(Copy)
+pub struct LoopState {
+    current: u64, last: u64, known: u64, next_attempt: u64,
+    stage: u32, remaining: u32, moved: u32, timer: u32, polling: u32,
+    interval: u32, countdown: u32, targets: u32
+}
+
+@repr(C) @derive(Copy)
+pub struct Event { kind: u32, arg: u32, space: u64 }
+
+fn activate(mut s: LoopState, space: u64) {
+    if space == s.current { return }
+    let previous = if s.current != 0 { s.current } else { s.known }
+    if previous != space { s.last = previous }
+    s.current = space
+    s.known = 0
+}
+
+// Stage: idle, awaiting snapshot, placing, awaiting refresh.
+// Operation numbers correspond to Work in Events.swift. Zero terminates.
+fn request(mut s: LoopState, follow: u32, mut out: [u32]) {
+    let cursor: u64 = 0
+    if follow == 1 && s.timer != 0 {
+        s.timer = 0
+        out[cursor] = 2
+        cursor += 1
+    }
+    if s.stage == 0 {
+        s.stage = 1
+        out[cursor] = 3
+        cursor += 1
+    }
+    if follow == 1 { out[cursor] = 4 }
+    if follow == 2 { out[cursor] = 5 }
+}
+
+fn finish(mut s: LoopState) {
+    s.stage = 0
+    s.remaining = 0
+    s.moved = 0
+}
+
+@export("swm_event")
+pub fn event(mut state: [LoopState], inputs: [Event], mut out: [u32]) -> i32 {
+    if state.len() != 1 || inputs.len() != 1 || out.len() < 5 { return -1 }
+    for item in mut out { item = 0 }
+    let e = inputs[0]
+    reduce(mut state[0], e, mut out)
+}
+
+fn reduce(mut s: LoopState, e: Event, mut out: [u32]) -> i32 {
+    match e.kind {
+        // Join a reconcile
+        0 => request(mut s, e.arg, mut out),
+        // Schedule a reconcile
+        1 => {
+            if s.timer == 0 {
+                s.timer = 1
+                out[0] = 1
+            }
+        },
+        // Reconcile timer fired
+        2 => {
+            if s.timer != 0 {
+                s.timer = 0
+                request(mut s, 1, mut out)
+            }
+        },
+        // Membership timer fired
+        3 => {
+            if s.polling != 0 {
+                s.polling = 0
+                out[0] = 6
+            }
+        },
+        // Synchronize polling
+        4 => {
+            if s.polling != e.arg {
+                s.polling = e.arg
+                out[0] = if e.arg != 0 { 7 } else { 8 }
+            }
+        },
+        // Membership delta
+        5 => {
+            out[0] = 9
+            request(mut s, 1, mut out[1..])
+        },
+        // Fact retry countdown
+        6 => {
+            if e.arg != 0 {
+                s.countdown -= 1
+                if s.countdown == 0 {
+                    if s.interval < 16 { s.interval *= 2 }
+                    s.countdown = s.interval
+                    out[0] = 10
+                }
+            }
+        },
+        // Recovered facts
+        7 => {
+            if e.arg != 0 {
+                out[0] = 11
+                request(mut s, 1, mut out[1..])
+            }
+        },
+        // Activate Space
+        8 => activate(mut s, e.space),
+        // Invalidate active Space
+        9 => {
+            if s.current != 0 {
+                s.known = s.current
+                s.current = 0
+            }
+        },
+        // Snapshot received
+        10 => {
+            // A snapshot cannot answer a pending placement callback.
+            if e.arg == 0 {
+                finish(mut s)
+                out[0] = 12
+            } else if s.stage == 3 {
+                finish(mut s)
+                out[0] = 14
+            } else if s.stage != 2 {
+                if s.current == 0 && e.space != 0 { activate(mut s, e.space) }
+                out[0] = 13
+            }
+        },
+        // Placement count
+        11 => {
+            if e.arg == 0 {
+                finish(mut s)
+                out[0] = 14
+            } else {
+                s.remaining = e.arg
+                s.stage = 2
+            }
+        },
+        // Placement completed
+        12 => {
+            if e.arg != 0 { s.moved = 1 }
+            if s.stage == 2 {
+                s.remaining -= 1
+                if s.remaining == 0 {
+                    if s.moved != 0 {
+                        s.stage = 3
+                        out[0] = 3
+                    } else {
+                        finish(mut s)
+                        out[0] = 14
+                    }
+                }
+            }
+        },
+        // Reconciliation completed
+        13 => {
+            if e.arg != 0 {
+                s.interval = 1
+                s.countdown = 1
+            }
+            out[0] = 15
+            out[1] = 16
+        },
+        // Replace rules
+        14 => {
+            s.targets = e.arg
+            request(mut s, 1, mut out)
+        },
+        // Interaction ended
+        15 => {
+            out[0] = 17
+            request(mut s, 1, mut out[1..])
+        },
+        // Cancel all
+        16 => out[0] = 18,
+        // Space move finished
+        17 => {
+            out[0] = 19
+            request(mut s, 1, mut out[1..])
+        },
+        // Focus: known, pending, or ignored because the window floats.
+        18 => {
+            if e.arg == 0 { out[0] = 20 }
+            if e.arg == 1 { out[0] = 21 }
+        },
+        // External frame change. Ignore floating windows.
+        19 => {
+            if e.arg == 0 {
+                out[0] = 22
+                if s.timer == 0 {
+                    s.timer = 1
+                    out[1] = 1
+                }
+            }
+        },
+        // A title change matters only when title filters exist and the
+        // effective actions differ, even if a different rule matched.
+        20 => {
+            if e.arg == 3 && s.timer == 0 {
+                s.timer = 1
+                out[0] = 1
+            }
+        },
+        // Manual overrides are applied by the next reconcile. The low
+        // bit of space holds the previous floating override for toggle.
+        21 => {
+            if e.arg == 0 { return 2 }
+            out[0] = if e.arg == 1 || (e.arg == 3 && e.space == 0) { 23 } else { 24 }
+            request(mut s, 2, mut out[1..])
+        },
+        _ => return -1
+    }
+    1
+}
+
+// Attempts are per layout. Numbers are global and never reused. The caller
+// compares immutable context values before dispatch and stores new contexts.
+@repr(C) @derive(Copy)
+pub struct Attempt {
+    number: u64, valid: u32, pending: u32, refit: u32, verified: u32
+}
+
+// Return 1 for no work, 2 apply, 3 unsatisfied, 4 schedule, 5 cancel,
+// 6 log minimum, 7 log minimum and schedule, 8 cancel and warn.
+@export("swm_attempt")
+pub fn attempt(mut state: [LoopState], mut attempts: [Attempt], kind: u32, same: u32,
+               number: u64, success: u32, mut sizes: [Rect]) -> i32 {
+    if state.len() != 1 || attempts.len() != 1 { return -1 }
+    advance(mut state[0], mut attempts[0], kind, same != 0, number, success != 0, mut sizes)
+}
+
+priv fn advance(mut s: LoopState, mut a: Attempt, kind: u32, same: bool, number: u64,
+           success: bool, mut sizes: [Rect]) -> i32 {
+    if kind == 0 {
+        if a.valid != 0 && same { return 1 }
+        a = Attempt { number: s.next_attempt, valid: 1, pending: 1, refit: 0, verified: 0 }
+        s.next_attempt += 1
+        return if success { 2 } else { 8 }
+    }
+    if kind == 1 {
+        if a.valid == 0 || a.number != number { return 1 }
+        a.pending = 0
+        if a.refit != 0 { return 4 }
+        if !same { return 1 }
+        a.verified = if success { 1 } else { 0 }
+        return if success { 1 } else { 3 }
+    }
+    if kind == 2 {
+        if sizes.len() != 3 { return -1 }
+        let old = sizes[0]
+        let target = sizes[1]
+        let actual = sizes[2]
+        if actual.w > target.w + 1.0 { sizes[0].w = old.w.max(actual.w) }
+        if actual.h > target.h + 1.0 { sizes[0].h = old.h.max(actual.h) }
+        if sizes[0].w == old.w && sizes[0].h == old.h { return 1 }
+        if a.valid != 0 && a.pending != 0 && success {
+            a.refit = 1
+            return 6
+        }
+        return 7
+    }
+    if kind == 3 && a.valid != 0 && !same {
+        a.valid = 0
+        return 5
+    }
+    if kind == 4 && a.verified != 0 { a.valid = 0 }
+    1
+}
+
+// Commands mutate only the selected layout. A separate plan runs when
+// requested, so changing an inactive layout setting cannot resolve its tree.
+@export("swm_control")
+pub fn control(mut states: [State], mut tree: [Node], hidden: [u32], mut scratch: [Node],
+               mut frames: [Rect], op: u32, id: u32, arg: u32, mut values: [f64]) -> i32 {
+    if states.len() != 1 || tree.len() != scratch.len() || frames.len() != tree.len() ||
+       values.len() != 1 { return -1 }
+    let .Some(action) = decode_action(op) else { return -1 }
+    let mode = states[0].config.mode
+    if mode == 3 && (op < 5 || op > 10) { return 1 }
+    let value = values[0]
+    if action == .LocalRatio {
+        let i = parent(tree, hidden, id)
+        if i != tree.len() {
+            let n = tree[i]
+            let first = contains(tree, n.left, id)
+            values[0] = ratio(if first { n.ratio } else { 1.0 - n.ratio }, value, arg != 0)
+        }
+    }
+    if action == .Toggle && mode == 0 && states[0].preserve != 0 && tree.len() != 0 {
+        copy_nodes(tree, mut scratch)
+        let cfg = Config { minima: 0, ..states[0].config }
+        resolve(tree, tree.len() - 1, hidden, padded(states[0].bounds, cfg), cfg, mut scratch)
+        let i = parent(scratch, hidden, id)
+        if i == tree.len() || scratch[i].direction == 0 { return 1 }
+        copy_nodes(scratch, mut tree)
+    }
+    if command(mut states[0], mut tree, hidden, mut scratch, mut frames, action, id, arg, value) == 0 {
+        return 1
+    }
+    if action == .Select && arg == 3 { return 3 }
+    if (action == .MasterRatio || action == .Placement || action == .Rotate) && mode != 1 { return 2 }
+    if (action == .SplitRatio || action == .Preserve) && mode != 0 { return 2 }
+    4
+}

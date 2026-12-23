@@ -134,6 +134,13 @@ fn command(mut s: State, mut tree: [Node], hidden: [u32], mut scratch: [Node], m
 pub fn step(mut state: [State], mut tree: [Node], hidden: [u32], mut active: [Node], mut frames: [Rect],
             op: u32, id: u32, arg: u32, value: f64) -> i64 {
     if state.len() != 1 || tree.len() != active.len() || tree.len() != frames.len() { return -1 }
+    let .Some(action) = decode_action(op) else { return -1 }
+    let result = command(mut state[0], mut tree, hidden, mut active, mut frames, action, id, arg, value)
+    plan(mut state[0], mut tree, hidden, mut active, mut frames)
+    result.to_i64() + 1
+}
+
+fn decode_action(op: u32) -> Option<Action> {
     let action: Action = match op {
         0 => .Focus,
         1 => .Cycle,
@@ -149,9 +156,7 @@ pub fn step(mut state: [State], mut tree: [Node], hidden: [u32], mut active: [No
         11 => .LocalRatio,
         12 => .Toggle,
         13 => .SwapSplit,
-        _ => return -1
+        _ => return .None
     }
-    let result = command(mut state[0], mut tree, hidden, mut active, mut frames, action, id, arg, value)
-    plan(mut state[0], mut tree, hidden, mut active, mut frames)
-    result.to_i64() + 1
+    .Some(action)
 }

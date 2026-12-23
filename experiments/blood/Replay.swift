@@ -1,6 +1,6 @@
 import CoreGraphics
 
-private enum Action: UInt32 {
+enum Action: UInt32 {
   case focus, cycle, swapOrder, swapMaster, swapDirection, select
   case masterRatio, splitRatio, preserve, placement, rotate, localRatio, toggle, swapSplit
 }

@@ -83,12 +83,45 @@ TilingModel using synthetic snapshots. None of the effects reach macOS.
   animations, and the resulting frame plans. The eligibility sweep covers
   128 combinations of window facts across six Space memberships.
 
-ReconcileTests.swift owns the per-window and per-layout buffers between calls.
+ReconcileTests.swift uses the same snapshot adapter as the event replay.
 The fixture maps two displays and three Spaces to stable tokens. It passes
 membership facts and topology differences to Blood and simulates placement
 replies synchronously. The refresh fixture changes window displays while
-keeping the live ID set stable. Rule error messages, asynchronous snapshots,
-retry timers and outstanding Dwindle delivery attempts are outside this suite.
+keeping the live ID set stable. Parsing checks exclude error message text.
+
+## Event replay
+
+Run `experiments/blood/run` for all comparisons. EventTests.swift feeds
+identical TilingInput values to the production TilingModel and an independent
+experimental model. Each step compares the command result, emitted effects,
+timers, active Space, pending stage and follow-ups, retry counters, layouts,
+window records, learned minima and Dwindle attempts. Global resets in Swift
+iterate dictionaries. The test sorts consecutive cancelAnimations effects
+within each run, keeping duplicate cancellations. Other effects must match
+in order, including the positions of those runs.
+
+The traces cover every input and command case. They include overlapping
+reconcile requests, snapshots arriving during placement, failed and deferred
+writes, missing topology, stale delivery numbers, frame refusals, automatic
+retry backoff and polling while switching between floating and tiled layouts.
+A fixed-seed trace mixes 600 changes on two displays after initialization.
+The runner reports the failing event and its position in the trace.
+
+- **Blood** keeps the timer flags, active Space history, reconcile stage,
+  outstanding placement count and delivery attempt state. It returns ordered
+  work items and calls the same rule, tree and layout routines as the earlier
+  suites. A refused frame can increase either minimum dimension. Pending
+  batches defer the refit until delivery completes.
+- **Swift adapter** stores the typed snapshots, settings, window and layout
+  dictionaries, follow-ups and frame buffers. It dispatches commands across
+  layouts, computes set and context differences, and translates Blood work
+  items into TilingEffects. It never executes those effects on macOS. Timers,
+  reads and placement replies advance only through explicit replay inputs.
+
+The experiment is a hybrid implementation. The reducer runs through several
+C calls per input. The ABI assumes nonzero Space IDs, the fixture's display
+and Space token table, and trusted input. Replay does not measure live event
+timing, concurrent delivery or daemon performance.
 
 ## Boundary
 
@@ -115,10 +148,9 @@ arbitrary graphs or limit recursion depth. The standalone layout and edit calls 
 The persistent `swm_step` call takes one visible tiled layout with fixed
 membership. Swift supplies omitted IDs each step. The call returns one plus
 the command result, reserving zero for traps. Replay covers Dwindle, Master
-and Monocle. The separate snapshot suite exercises membership changes across
-layouts. Multi-layout command dispatch, the event loop and platform integration
-remain in Swift. The harness checks tree edit success without returning a
-separate selected ratio to the caller.
+and Monocle. The event suite uses `swm_control` for layout mutations,
+including returning the selected split ratio, and requests plans separately.
+The production daemon continues to use the original Swift model.
 
 ## Timing
 
