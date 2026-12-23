@@ -199,12 +199,17 @@ extension EventMachine {
       if space == snapshot { output.result = .ignored }
       space = snapshot
     case .setRules(let rules):
-      try! table.load(
-        rules.map { rule in
-          let fields = try JSONDecoder().decode(
-            [String: String].self, from: JSONEncoder().encode(rule))
-          return fields.map { "\($0.key)=\($0.value)" }
-        })
+      do {
+        try table.load(
+          rules.map { rule in
+            let fields = try JSONDecoder().decode(
+              [String: String].self, from: JSONEncoder().encode(rule))
+            return fields.map { "\($0.key)=\($0.value)" }
+          })
+      } catch {
+        unsupported = true
+        return
+      }
       send(
         .rules,
         flag(rules.contains { $0.space != nil }) + 2 * flag(rules.contains { $0.display != nil }))

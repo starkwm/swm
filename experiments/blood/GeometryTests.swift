@@ -1,14 +1,5 @@
 import CoreGraphics
 
-extension tiler_Rect {
-  init(_ b: CGRect) {
-    self.init(x: b.origin.x, y: b.origin.y, w: b.size.width, h: b.size.height)
-  }
-  var rect: CGRect { CGRect(x: x, y: y, width: w, height: h) }
-}
-
-let directions: [CardinalDirection] = [.left, .right, .up, .down]
-
 func checkGeometry() -> Int {
   var checks = 0
   let screen = CGRect(x: -1200, y: 20, width: 1200, height: 800)

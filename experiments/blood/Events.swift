@@ -15,6 +15,7 @@ private enum Work: UInt32 {
 }
 
 struct EventMachine {
+  var unsupported = false
   var state = tiler_LoopState()
   var layouts = [TilingLayoutID: Layout]()
   var defaults = TilingLayoutSettings(
@@ -43,10 +44,11 @@ struct EventMachine {
     state.countdown = 1
   }
 
-  var visible: [TilingLayoutID] {
-    guard let topology else { return [] }
-    return zip(keys, Snapshot(topology).flags()).compactMap { k, bits in bits & 2 != 0 ? k : nil }
-  }
+  var keys = [TilingLayoutID]()
+  func key(_ slot: UInt32) -> TilingLayoutID? { slot == 0 ? nil : keys[Int(slot) - 1] }
+
+  // Visibility changes only when a snapshot is committed or suspended.
+  var visible = [TilingLayoutID]()
 
   mutating func emit(_ effect: TilingEffect) { output.effects.append(effect) }
 
@@ -84,6 +86,7 @@ struct EventMachine {
         }
       case .suspend:
         topology = nil
+        visible.removeAll()
         waiting = nil
         follow.removeAll()
         for id in decisions.keys { decisions[id]?.moved = 0 }
@@ -153,7 +156,9 @@ struct EventMachine {
       send(.frame, decisions[id]?.floating ?? 0, windowID: id)
     case .windowTitleChanged(let id, let identity):
       if table.rules.contains(where: { $0.filtersTitle }) {
-        var w = window(id, title: identity.title)
+        var w = TilingWindowSnapshot(
+          id: id, displayID: nil, subrole: nil, isMinimized: false, isMovable: false,
+          isResizable: false, title: identity.title)
         w.app = identity.app
         w.bundleID = identity.bundleID
         let d = resolve(w, facts: tiler_Facts(), slots: [], spaces: [], targets: [])

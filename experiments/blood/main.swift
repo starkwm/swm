@@ -1,5 +1,14 @@
 import Foundation
 
+let args = Array(CommandLine.arguments.dropFirst())
+if args.count == 3 && args[0] == "--worker", let backend = ReplayBackend(rawValue: args[1]) {
+  measureEvents(backend, args[2])
+  exit(0)
+}
+guard args.isEmpty || args == ["--bench"] || args == ["--events"] else {
+  print("usage: run [--bench|--events]")
+  exit(2)
+}
 precondition(blood_thread_enter() == 0)
 defer { blood_thread_leave() }
 
@@ -24,6 +33,5 @@ print("Matched \(checkReplay()) persistent command steps")
 print("Matched \(checkParsing()) parser cases and \(try checkRules()) rule cases")
 print("Matched \(try checkReconciliation()) reconciliation snapshots")
 print("Matched \(try checkEvents()) event updates")
-if CommandLine.arguments.contains("--bench") {
-  benchmark()
-}
+if args == ["--bench"] { benchmark() }
+if !args.isEmpty { try benchmarkEvents() }

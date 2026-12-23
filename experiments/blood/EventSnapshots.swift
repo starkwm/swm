@@ -4,9 +4,9 @@ extension EventMachine {
   func settings(_ id: UInt64) -> SpaceSettings { space.bySpaceID[id] ?? space.defaults }
 
   func slots(_ snap: Snapshot) -> [tiler_Slot] {
-    zip(keys, snap.flags()).map { k, bits in
+    zip(snap.keys, snap.flags()).map { k, bits in
       tiler_Slot(
-        space: k.spaceID, display: token(k.displayID), available: bits & 1,
+        space: k.spaceID, display: snap.token(k.displayID), available: bits & 1,
         visible: (bits >> 1) & 1,
         floating: flag((layouts[k]?.settings.selection ?? defaults.selection) == .float))
     }
@@ -35,7 +35,7 @@ extension EventMachine {
       snap.spaces.first(where: { $0.id == id }) ?? tiler_Space()
     }
     let targets = table.targets(in: context.displayIDs).map { index in
-      index == 0 ? 0 : token(context.displayIDs[Int(index) - 1])
+      index == 0 ? 0 : snap.token(context.displayIDs[Int(index) - 1])
     }
     previousFloating = Set(decisions.filter { $0.value.floating != 0 }.keys)
     var next = [UInt32: tiler_Decision]()
@@ -52,7 +52,7 @@ extension EventMachine {
       if let index = p.space {
         moving.insert(id)
         emit(.moveToSpace(id, index: index))
-      } else if let dest = key(d.destination) {
+      } else if let dest = (d.destination == 0 ? nil : snap.keys[Int(d.destination) - 1]) {
         count += 1
         emit(.placeWindow(p, id, destination: dest, settings: settings(dest.spaceID)))
       }
@@ -63,7 +63,11 @@ extension EventMachine {
 
   mutating func finish(_ s: TilingSnapshot) {
     let current = s.topology!
-    let snap = Snapshot(current)
+    let snap = Snapshot(current, retaining: Array(layouts.keys))
+    let slotsByKey = Dictionary(
+      uniqueKeysWithValues: snap.keys.enumerated().map { ($1, UInt32($0 + 1)) })
+    prior = prior.mapValues { key($0).flatMap { slotsByKey[$0] } ?? 0 }
+    keys = snap.keys
     let available = slots(snap)
     let n = keys.count
     let previous = keys.map { flag(layouts[$0] != nil) }
@@ -84,6 +88,7 @@ extension EventMachine {
       swm_classify(facts, count, resolved, count, sources, n, &rows, count) == 1, "classify ABI")
     animationChanges(current, live)
     topology = current
+    visible = zip(keys, available).compactMap { $1.visible != 0 ? $0 : nil }
     space = SpaceSettingsSnapshot(
       defaults: space.defaults,
       bySpaceID: space.bySpaceID.filter { current.spacesByID[$0.key] != nil })

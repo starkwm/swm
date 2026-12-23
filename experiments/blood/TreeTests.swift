@@ -92,13 +92,3 @@ func checkTrees() -> Int {
   }
   return checks
 }
-
-func decodeTree(_ output: [tiler_Node], _ i: Int) -> TilingTree {
-  let node = output[i]
-  if node.id != 0 { return .leaf(node.id) }
-  precondition(node.left < i && node.right < i && node.direction <= 2)
-  let axis: TilingSplitDirection? = [nil, .vertical, .horizontal][Int(node.direction)]
-  return .branch(
-    decodeTree(output, Int(node.left)), decodeTree(output, Int(node.right)),
-    split: .init(ratio: node.ratio, direction: axis))
-}

@@ -1,8 +1,6 @@
 import CoreGraphics
 import Foundation
 
-typealias Frames = [CGWindowID: CGRect]
-
 enum Mode: UInt32, CaseIterable {
   case dwindle, master, monocle
 }

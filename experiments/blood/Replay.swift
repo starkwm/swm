@@ -1,13 +1,5 @@
 import CoreGraphics
 
-enum Action: UInt32 {
-  case focus, cycle, swapOrder, swapMaster, swapDirection, select
-  case masterRatio, splitRatio, preserve, placement, rotate, localRatio, toggle, swapSplit
-}
-
-let modes: [LayoutSelection] = [.dwindle, .master, .monocle]
-let edges: [MasterPlacement] = [.left, .right, .top, .bottom]
-
 private struct Step {
   let action: Action
   let id: UInt32

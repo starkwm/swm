@@ -4,15 +4,16 @@ Run from the repository root on macOS with Xcode and Blood 0.0.19.
 
 ```sh
 experiments/blood/run
+experiments/blood/run --events
 experiments/blood/run --bench
-(cd experiments/blood && ~/.blood/bin/blood lint . && swift format lint --strict *.swift)
+(cd experiments/blood && ~/.blood/bin/blood lint . && swift format lint --strict *.swift integration/*.swift)
 ```
 
 Set `BLOOD` to override the compiler path for the runner. The script builds a
 release dylib and its C header, then compiles the harness and the original
 SwmCore sources together with `swiftc -O -whole-module-optimization`.
 Generated files stay under the experiment's ignored .build and .blood directories.
-The app, Swift package and daemon do not load Blood. The comparison needs
+The production Swift package and daemon do not load Blood. The comparison needs
 neither a running daemon nor Accessibility access.
 
 ## What is compared
@@ -58,8 +59,8 @@ The sequences include empty, single-window, partially omitted and fully omitted
 layouts, and bounds too small for a split. Cycle queries return an ID. A focus
 event records the actual change, just as in Swift.
 
-Run the same commands above for all phases. The benchmark still times only
-individual layout calls. It does not measure command replay.
+The default run checks all phases. Add `--events` for event replay timings
+or `--bench` for both layout and event timings.
 
 ## Rules and reconciliation
 
@@ -105,6 +106,8 @@ reconcile requests, snapshots arriving during placement, failed and deferred
 writes, missing topology, stale delivery numbers, frame refusals, automatic
 retry backoff and polling while switching between floating and tiled layouts.
 A fixed-seed trace mixes 600 changes on two displays after initialization.
+A second trace redistributes 12 windows across one to three displays,
+including changes in slot order and 64-bit Space IDs.
 The runner reports the failing event and its position in the trace.
 
 - **Blood** keeps the timer flags, active Space history, reconcile stage,
@@ -115,13 +118,83 @@ The runner reports the failing event and its position in the trace.
 - **Swift adapter** stores the typed snapshots, settings, window and layout
   dictionaries, follow-ups and frame buffers. It dispatches commands across
   layouts, computes set and context differences, and translates Blood work
-  items into TilingEffects. It never executes those effects on macOS. Timers,
+  items into TilingEffects. Replay never executes those effects on macOS. Timers,
   reads and placement replies advance only through explicit replay inputs.
 
 The experiment is a hybrid implementation. The reducer runs through several
-C calls per input. The ABI assumes nonzero Space IDs, the fixture's display
-and Space token table, and trusted input. Replay does not measure live event
-timing, concurrent delivery or daemon performance.
+C calls per input. The ABI assumes nonzero Space IDs and trusted input.
+Each snapshot assigns display tokens dynamically and remaps previous window
+assignments before dropping obsolete layouts.
+
+## Optional checked daemon
+
+From the repository root with Python 3 available, run these separately.
+They share the same staging directory.
+
+```sh
+experiments/blood/daemon test
+experiments/blood/daemon bench
+experiments/blood/daemon build
+```
+
+The script builds Blood as a static library. It refreshes copies of Sources
+and Tests in `experiments/blood/.build/daemon`, adds the bridge and patches
+the staged Tiling entry point. Staging fails if a hook no longer matches
+exactly once. The normal SwiftPM build is unchanged.
+
+The staged binary also defaults to Swift. To try checked delivery on a real
+desktop, first ensure no other swm daemon is running. This uses the normal
+socket, requires the usual permissions and can move windows.
+
+```sh
+SWM_EXPERIMENTAL_BACKEND=blood experiments/blood/.build/daemon/.build/release/swm start
+```
+
+Swift processes every input and supplies state for queries and timers. The
+checked path also runs the hybrid reducer and returns its effects only when
+the result and effects match Swift under the cancellation ordering rule
+above. The shell executes one set of effects. A mismatch, unsupported rule
+or runtime registration failure logs to stderr and selects Swift for the
+current and all subsequent inputs on that Tiling instance. Both reducers
+share a process, so a trap or failed ABI assertion can still crash it.
+The staged test suite requires Blood to stay active on every shell input.
+Separate tests cover the default path and deliberately trigger fallback.
+
+## Replay and delivery measurements
+
+Each release replay worker runs one backend and trace in a fresh process.
+After warmup it reports the median of seven batches of ten replays, starting
+with a new model each time. Timing includes effect consumption and excludes
+trace construction and OS calls. The parity suite checks state and effects
+before timing. The checksum summarizes effect counts and frame payloads.
+Peak RSS includes the whole worker, runtime and fixtures. Small differences
+can vary between runs.
+
+Sample on Apple M5, macOS 27.2.1, Swift 6.4.4 and Blood 0.0.19. Each cell
+gives milliseconds per trace and peak MiB.
+
+| Trace | Swift | Blood hybrid | Checked |
+| --- | ---: | ---: | ---: |
+| Mixed (602 inputs) | 3.097 / 7.4 | 1.912 / 7.7 | 5.674 / 8.0 |
+| Screens (201 inputs) | 1.676 / 7.2 | 0.923 / 7.2 | 2.775 / 7.7 |
+
+Only the checked configuration is available as a Blood daemon option. The
+hybrid alone was faster on these traces. Running and comparing both models
+increased elapsed time on both.
+
+`daemon bench` measures release builds from Tiling.send through asynchronous
+frame delivery until the reconciler is idle. Four fake windows cycle through
+Dwindle, Master and Monocle with animations and the 100 ms settlement delay
+disabled. After 30 warmup changes, it reports the median of seven batches
+of 30 changes. It verifies each delivered frame against the Swift plan
+outside the timer. Scheduling and yielding are included. This test uses
+FakePlatform and a fake application, so it excludes IPC, Accessibility and
+WindowServer latency.
+
+On the same machine Swift took 33.17 µs per change and the checked path
+took 33.18 µs. Both delivered 960 writes including warmup. This short run
+cannot distinguish a difference that small. With the default settlement
+delay in an earlier run, both paths took about 104 ms per change.
 
 ## Boundary
 
@@ -152,7 +225,7 @@ and Monocle. The event suite uses `swm_control` for layout mutations,
 including returning the selected split ratio, and requests plans separately.
 The production daemon continues to use the original Swift model.
 
-## Timing
+## Layout timing
 
 The benchmark first verifies each input. It uses 3024 × 1964 bounds, a gap
 of 5, equal ratios, a right-deep Dwindle tree and left Master placement.

@@ -1,0 +1,21 @@
+#!/bin/bash
+# Build an isolated SwiftPM copy, never edit the daemon in the checkout.
+set -eu
+cd "$(dirname "$0")"
+mkdir -p .build/native
+native="$PWD/.build/native"
+"${BLOOD:-$HOME/.blood/bin/blood}" build . --release --emit staticlib \
+  --emit-header "$native/layout.h" -o "$native/libtiler.a"
+echo 'module CTiler { header "layout.h" export * }' > "$native/module.modulemap"
+python3 stage.py
+args=(--package-path .build/daemon -Xswiftc -I -Xswiftc "$native" -Xlinker "$native/libtiler.a")
+case "${1:-build}" in
+  test) SWM_EXPERIMENTAL_BACKEND=blood swift test "${args[@]}" -Xswiftc -DCHECK_BLOOD ;;
+  bench)
+    export SWM_DELIVERY_BENCH=1
+    SWM_EXPERIMENTAL_BACKEND=swift swift test -c release "${args[@]}" --filter benchmarkBloodDelivery
+    SWM_EXPERIMENTAL_BACKEND=blood swift test -c release "${args[@]}" --skip-build --filter benchmarkBloodDelivery ;;
+  build) swift build -c release "${args[@]}" --product swm
+         echo "$PWD/.build/daemon/.build/release/swm" ;;
+  *) echo 'usage: daemon [build|test|bench]' >&2; exit 2 ;;
+esac

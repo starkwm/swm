@@ -1,29 +1,6 @@
 import CoreGraphics
 
-// Swift walks a Dictionary for global resets. Compare the multiset within
-// each consecutive cancellation run while preserving all other ordering.
-private func ordered(_ update: TilingUpdate) -> TilingUpdate {
-  var result = TilingUpdate(result: update.result)
-  var batch = [Set<UInt32>]()
-  func flush() {
-    for ids in batch.sorted(by: { $0.sorted().lexicographicallyPrecedes($1.sorted()) }) {
-      result.effects.append(.cancelAnimations(ids))
-    }
-    batch.removeAll()
-  }
-  for effect in update.effects {
-    if case .cancelAnimations(let ids) = effect {
-      batch.append(ids)
-    } else {
-      flush()
-      result.effects.append(effect)
-    }
-  }
-  flush()
-  return result
-}
-
-private struct Trace {
+struct Trace {
   var swift = TilingModel()
   var blood = EventMachine()
   var steps = 0
@@ -78,7 +55,8 @@ private struct Trace {
       for (k, l) in blood.layouts {
         let ref = swift.layouts[k]!
         let tree = l.nodes.isEmpty ? nil : decodeTree(l.nodes, l.nodes.count - 1)
-        let omitted = Set(blood.rows.filter { key($0.layout) == k && $0.omitted != 0 }.map(\.id))
+        let omitted = Set(
+          blood.rows.filter { blood.key($0.layout) == k && $0.omitted != 0 }.map(\.id))
         requireParity(
           tree == ref.tree && ref.settings == l.settings && omitted == ref.omittedWindowIDs
             && (ref.focusedWindowID ?? 0) == l.focus, label + " tree \(k)")
@@ -87,11 +65,12 @@ private struct Trace {
         let record = swift.windows[row.id]
         requireParity(
           record?.disposition == dispositions[Int(row.kind)]
-            && record?.fixedSizeLayoutID == key(row.fixed), label + " disposition")
+            && record?.fixedSizeLayoutID == blood.key(row.fixed), label + " disposition")
       }
       for (id, record) in swift.windows {
         requireParity(
-          record.manualFloating == blood.manual[id] && record.layoutID == key(blood.prior[id] ?? 0),
+          record.manualFloating == blood.manual[id]
+            && record.layoutID == blood.key(blood.prior[id] ?? 0),
           label + " record")
         if let d = blood.decisions[id] {
           requireParity(
@@ -223,13 +202,16 @@ func checkEvents() throws -> Int {
     .command(.reconcile(reflow: false)), one, .placementFinished(placement, 1, .failed),
     snapshot([window(2, title: "B")]), .command(.setWindowLayout(.tile, 99)),
   ])
-  return total + move.steps + interrupted.steps + mixedEvents()
+  var replay = Trace()
+  replay.run(mixedEvents())
+  var changes = Trace()
+  changes.run(displayChanges())
+  return total + move.steps + interrupted.steps + replay.steps + changes.steps
 }
 
 // Keep both displays live while membership, visibility and focus change.
 // The generator is fixed so a failure can be replayed by step number.
-private func mixedEvents() -> Int {
-  var trace = Trace()
+func mixedEvents() -> [TilingInput] {
   var seed: UInt64 = 42
   func pick(_ n: Int) -> Int {
     seed = seed &* 6_364_136_223_846_793_005 &+ 1
@@ -243,7 +225,7 @@ private func mixedEvents() -> Int {
     }
     return .snapshot(.init(windows: list, topology: world(list)))
   }
-  trace.run([.command(.setLayout(.dwindle, spaceID: nil)), refresh()])
+  var events: [TilingInput] = [.command(.setLayout(.dwindle, spaceID: nil)), refresh()]
   for _ in 0..<600 {
     let id = UInt32(pick(6) + 1)
     let space: UInt64 = pick(2) == 0 ? 10 : 11
@@ -267,7 +249,7 @@ private func mixedEvents() -> Int {
     case 15: event = .command(.reconcile(reflow: true))
     default: event = refresh()
     }
-    trace.run([event])
+    events.append(event)
   }
-  return trace.steps
+  return events
 }
