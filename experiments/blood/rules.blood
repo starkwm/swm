@@ -1,0 +1,119 @@
+namespace tiler
+
+// Filter codes: 0 absent, 1 match, 2 miss, 3 unavailable. Negative filters
+// reverse only 1 and 2. Foundation evaluates the two regular expressions.
+@repr(C) @derive(Copy)
+pub struct Rule {
+    app: i32, title: i32, bundle: i32, manage: u32,
+    grid: u32, display: u32, space: u32
+}
+
+@repr(C) @derive(Copy)
+pub struct Placement { grid: u32, display: u32, space: u32 }
+
+@repr(C) @derive(Copy)
+pub struct Decision {
+    manage: u32, floating: u32, desired: Placement, applied: Placement,
+    request: Placement, destination: u32, moved: u32
+}
+
+// Layout IDs and grids are interned. Zero is absent. Manage and manual
+// overrides use 1 for tiled and 2 for floating.
+@repr(C) @derive(Copy)
+pub struct Facts {
+    id: u32, current: u32, previous: u32, display: u32,
+    normal: u32, fullscreen: u32, standard: u32, movable: u32, resizable: u32,
+    minimized: u32, dialog: u32, missing: u32, moving: u32, interacting: u32, manual: u32
+}
+
+@repr(C) @derive(Copy)
+pub struct Slot {
+    space: u64, display: u32, available: u32, visible: u32, floating: u32
+}
+
+fn accepts(code: i32) -> bool { code == 0 || code == 1 || code == -2 }
+
+fn empty(p: Placement) -> bool { p.grid == 0 && p.display == 0 && p.space == 0 }
+
+fn decide(rules: [Rule], window: Facts, mut d: Decision) {
+    let none = Placement { grid: 0, display: 0, space: 0 }
+    d.desired = none
+    d.request = none
+    d.manage = 0
+    d.destination = 0
+    d.moved = 0
+    for rule in rules {
+        if !accepts(rule.app) || !accepts(rule.title) || !accepts(rule.bundle) { continue }
+        if rule.manage != 0 { d.manage = rule.manage }
+        if rule.grid != 0 { d.desired.grid = rule.grid }
+        if rule.display != 0 || rule.space != 0 {
+            d.desired.display = rule.display
+            d.desired.space = rule.space
+        }
+    }
+    let policy = if window.manual != 0 { window.manual } else { d.manage }
+    d.floating = if policy == 2 { 1 } else { 0 }
+}
+
+// Keep individual placement fields sticky until a rule stops requesting them.
+// A display change invalidates even an unchanged grid.
+fn place(w: Facts, slots: [Slot], spaces: [Space], targets: [u32], deferred: bool, mut d: Decision) {
+    let want = d.desired
+    if want.grid == 0 { d.applied.grid = 0 }
+    if want.display == 0 { d.applied.display = 0 }
+    if want.space == 0 { d.applied.space = 0 }
+    if w.moving != 0 || w.interacting != 0 || w.minimized != 0 || w.movable == 0 ||
+       w.standard == 0 || w.current == 0 || slots[w.current.to_u64() - 1].visible == 0 { return }
+    let p = want
+    if p.display == d.applied.display {
+        p.display = 0
+        if p.grid == d.applied.grid { p.grid = 0 }
+    }
+    if p.space == d.applied.space { p.space = 0 }
+    if p.space != 0 {
+        let index = p.space.to_u64() - 1
+        if index >= spaces.len() || spaces[index].normal == 0 { return }
+        d.applied.space = p.space
+        if spaces[index].id != slots[w.current.to_u64() - 1].space {
+            d.applied.grid = 0
+            d.request.space = p.space
+            return
+        }
+        p.space = 0
+    }
+    let destination = w.current
+    if p.display != 0 {
+        let display = targets[p.display.to_u64() - 1]
+        destination = 0
+        for i in 0..slots.len() {
+            if slots[i].visible != 0 && slots[i].display == display {
+                destination = (i + 1).to_u32()
+                break
+            }
+        }
+        if destination == 0 { return }
+    }
+    if w.resizable == 0 || (slots[destination.to_u64() - 1].floating == 0 && d.floating == 0) {
+        p.grid = 0
+    }
+    if empty(p) { return }
+    d.destination = destination
+    d.request = p
+    // Failed writes count as attempted. Only a deferral permits a retry.
+    if deferred { return }
+    d.moved = 1
+    if p.display != 0 {
+        d.applied.display = p.display
+        d.applied.grid = 0
+    }
+    if p.grid != 0 { d.applied.grid = p.grid }
+}
+
+@export("swm_rules")
+pub fn rules_for_window(rules: [Rule], facts: [Facts], slots: [Slot], spaces: [Space],
+                        targets: [u32], deferred: u32, mut result: [Decision]) -> i32 {
+    if facts.len() != 1 || result.len() != 1 { return -1 }
+    decide(rules, facts[0], mut result[0])
+    place(facts[0], slots, spaces, targets, deferred != 0, mut result[0])
+    1
+}

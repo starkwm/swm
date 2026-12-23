@@ -61,6 +61,35 @@ event records the actual change, just as in Swift.
 Run the same commands above for all phases. The benchmark still times only
 individual layout calls. It does not measure command replay.
 
+## Rules and reconciliation
+
+The runner also compares the following stages against WindowRule and
+TilingModel using synthetic snapshots. None of the effects reach macOS.
+
+- **Parsing and matching.** Blood reads UTF-8 argument ranges, checks keys,
+  inversion, duplicates, numeric values and incompatible actions. Tests compare
+  acceptance or rejection. Foundation supplies regex and UUID validity, regex
+  hits and string equality. Swift interns typed grid and display values.
+  Blood combines filter results, handles missing values, resolves actions in
+  rule order and gives manual overrides precedence.
+- **Placement.** Blood tracks applied fields per window and requests a Space
+  move or a display or grid placement. The harness checks ordered requests
+  and simulates success, failure and deferral. A changed display can require
+  reapplying a grid. A Space move temporarily omits the moving window.
+- **Reconciliation.** Blood classifies live windows, retains unresolved layouts,
+  inherits settings on new displays, prunes closed leaves and inserts arrivals
+  beside the focus anchor in ID order. Replay checks fixed-size assignments,
+  omitted leaves, focus, settings, exact trees, cancellation and retention of
+  animations, and the resulting frame plans. The eligibility sweep covers
+  128 combinations of window facts across six Space memberships.
+
+ReconcileTests.swift owns the per-window and per-layout buffers between calls.
+The fixture maps two displays and three Spaces to stable tokens. It passes
+membership facts and topology differences to Blood and simulates placement
+replies synchronously. The refresh fixture changes window displays while
+keeping the live ID set stable. Rule error messages, asynchronous snapshots,
+retry timers and outstanding Dwindle delivery attempts are outside this suite.
+
 ## Boundary
 
 Swift owns all buffers. Blood's generated header describes each slice as a
@@ -86,10 +115,10 @@ arbitrary graphs or limit recursion depth. The standalone layout and edit calls 
 The persistent `swm_step` call takes one visible tiled layout with fixed
 membership. Swift supplies omitted IDs each step. The call returns one plus
 the command result, reserving zero for traps. Replay covers Dwindle, Master
-and Monocle. Floating and fixed-size window handling, membership changes,
-multi-layout command dispatch, reconciliation, timers, ordered effects and
-platform integration remain in Swift. The harness checks the resulting tree and edit
-success, without returning a separate selected ratio to the caller.
+and Monocle. The separate snapshot suite exercises membership changes across
+layouts. Multi-layout command dispatch, the event loop and platform integration
+remain in Swift. The harness checks tree edit success without returning a
+separate selected ratio to the caller.
 
 ## Timing
 

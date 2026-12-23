@@ -1,0 +1,57 @@
+namespace tiler
+
+fn integer(value: str) -> Option<i64> {
+    let parsed: Option<i64> = try std.num.parse_i64(value)
+    parsed
+}
+
+fn positive(value: str) -> bool {
+    let .Some(n) = integer(value) else { return false }
+    n > 0
+}
+
+fn valid_grid(value: str) -> bool {
+    let parts = value.split(":")
+    if parts.len() != 6 || !positive(parts[0]) || !positive(parts[1]) { return false }
+    for i in 2..6 {
+        if integer(parts[i]) is .None { return false }
+    }
+    true
+}
+
+// Each argument occupies a byte range ending at ends[i]. Foundation supplies
+// regex and UUID validity for the value after the first '='. Reject duplicate
+// keys even when the second occurrence has the opposite polarity.
+@export("swm_parse")
+pub fn parse_rule(data: [u8], ends: [u64], regex: [u32], uuid: [u32], mut tags: [i32]) -> i32 {
+    if tags.len() != ends.len() || regex.len() != ends.len() || uuid.len() != ends.len() { return -1 }
+    let start: u64 = 0
+    let seen: [bool; 9] = [false; 9]
+    for i in 0..ends.len() {
+        let end = ends[i]
+        if end < start || end > data.len() { return -1 }
+        let sep = data.find_byte(start, end, '=')
+        if sep == start || sep + 1 >= end { return 2 }
+        let inverted = data[sep - 1] == '!'
+        let stop = if inverted { sep - 1 } else { sep }
+        let key = std.text.from_utf8_lossy(data[start..stop])
+        let value = std.text.from_utf8_lossy(data[sep + 1..end])
+        let tag: u64 = match key {
+            "app" => 1, "title" => 2, "bundle-id" => 3, "label" => 4,
+            "manage" => 5, "grid" => 6, "display" => 7, "space" => 8,
+            _ => return 2
+        }
+        if seen[tag] || (inverted && tag > 3) { return 2 }
+        if tag <= 2 && regex[i] == 0 { return 2 }
+        if tag == 4 && integer(value) is .Some(_) { return 2 }
+        if tag == 5 && value != "on" && value != "off" { return 2 }
+        if tag == 6 && !valid_grid(value) { return 2 }
+        if tag == 7 && uuid[i] == 0 && !positive(value) { return 2 }
+        if tag == 8 && !positive(value) { return 2 }
+        tags[i] = if inverted { -tag.to_i32() } else { tag.to_i32() }
+        seen[tag] = true
+        start = end
+    }
+    if seen[7] && seen[8] { return 2 }
+    if seen[5] || seen[6] || seen[7] || seen[8] { 1 } else { 2 }
+}

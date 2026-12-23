@@ -5,8 +5,8 @@ private enum Action: UInt32 {
   case masterRatio, splitRatio, preserve, placement, rotate, localRatio, toggle, swapSplit
 }
 
-private let modes: [LayoutSelection] = [.dwindle, .master, .monocle]
-private let edges: [MasterPlacement] = [.left, .right, .top, .bottom]
+let modes: [LayoutSelection] = [.dwindle, .master, .monocle]
+let edges: [MasterPlacement] = [.left, .right, .top, .bottom]
 
 private struct Step {
   let action: Action
