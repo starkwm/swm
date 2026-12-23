@@ -206,6 +206,11 @@ func checkEvents() throws -> Int {
     .command(.reconcile(reflow: false)), one, .placementFinished(placement, 1, .failed),
     snapshot([window(2, title: "B")]), .command(.setWindowLayout(.tile, 99)),
   ])
+  // Seed 42, step 143: after losing topology a closed non-resizable
+  // window has neither a previous membership nor a layout to cancel.
+  var closed = Trace()
+  closed.run([snapshot([window(1), window(2, resizable: false)]), missing, snapshot([window(1)])])
+  total += closed.steps
   var replay = Trace()
   replay.run(mixedEvents())
   var changes = Trace()

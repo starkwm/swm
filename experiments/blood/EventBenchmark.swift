@@ -43,7 +43,7 @@ enum ReplayBackend: String, CaseIterable {
 // Timed workers use independent state per replay. Every path consumes
 // returned effects, including the frame payload, without executing OS writes.
 @inline(never)
-private func consume(_ update: TilingUpdate) -> Int {
+func consume(_ update: TilingUpdate) -> Int {
   var value = update.effects.count
   for effect in update.effects {
     switch effect {

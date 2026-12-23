@@ -115,7 +115,8 @@ extension EventMachine {
   mutating func animationChanges(_ topology: SpaceTopology, _ live: [TilingWindowSnapshot]) {
     let last = self.topology
     let ids = Array(
-      Set(prior.keys).union(live.map(\.id)).union(last?.spaceIDsByWindowID.keys.map { $0 } ?? [])
+      Set(prior.compactMap { $0.value == 0 ? nil : $0.key }).union(live.map(\.id)).union(
+        last?.spaceIDsByWindowID.keys.map { $0 } ?? [])
     ).sorted()
     let minimized = Set(live.filter(\.isMinimized).map(\.id))
     let changes = ids.map { id in

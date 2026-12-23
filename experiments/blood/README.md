@@ -126,6 +126,59 @@ C calls per input. The ABI assumes nonzero Space IDs and trusted input.
 Each snapshot assigns display tokens dynamically and remaps previous window
 assignments before dropping obsolete layouts.
 
+## Stress and memory tests
+
+Run these separately from the repository root. The runner rebuilds the
+experiment each time. To repeat a test on the same binary, replace
+`experiments/blood/run` with `experiments/blood/.build/compare`.
+
+```sh
+experiments/blood/run --stress
+experiments/blood/run --stress 42 143 12
+experiments/blood/run --soak 2000
+```
+
+`--stress` streams 25,000 events per seed for four seed/window-limit pairs
+(42/12, 1/4, 100/24 and 999/48). It varies window membership, display
+availability, missing facts, visibility, focus, layouts, frame refusals,
+delivery numbers, timers and command order. Each input compares Swift
+results and effects to both Blood storage paths and checks the incremental
+state using the event replay assertions above. The generator bounds window
+IDs and does not retain the input history.
+
+For a single trace, supply an unsigned seed, positive input count and
+window limit from 1 to 256. The runner prints the seed and limit before
+replay. Use the failing event number as the count to replay a prefix.
+The second example reproduces the sequence that exposed redundant
+animation cancellations after topology loss. The default parity suite
+also includes a three-event regression for this case.
+
+`--soak` runs Swift, independent Blood and checked mode in separate processes.
+Each keeps one shell model alive through ten warmup cycles and then the
+requested number of measured cycles (500 by default). Each cycle replays
+the same 803 mixed and display inputs. Workers must agree on the effect
+checksum, including warmup. Checked mode also verifies every update and
+fails on fallback. A checksum alone cannot establish state parity.
+
+The runner samples process resident memory with Mach task info and bytes
+in use across malloc zones after each cycle. It reports start, midpoint,
+end and maximum sampled RSS in KiB. Measurements include the runtime,
+allocator and test inputs. The maximum excludes peaks within a cycle.
+Memory changes are reported for inspection without a fixed threshold.
+
+A local 2,000-cycle run on Apple M5 processed 1,606,000 measured inputs
+per backend. All three checksums matched and checked mode stayed active.
+Values are KiB at start, midpoint and end.
+
+| Mode | Resident memory | Heap in use |
+| --- | ---: | ---: |
+| Swift | 8032 / 8320 / 8320 | 709 / 964 / 964 |
+| Blood | 8448 / 8944 / 8944 | 677 / 1155 / 1155 |
+| Checked | 8720 / 9104 / 9104 | 828 / 1179 / 1179 |
+
+Both measures levelled off on this bounded workload. This cannot rule out
+leaks with other workloads, continuously changing rules or live macOS callbacks.
+
 ## Native state ownership
 
 The event suite, both Blood daemon modes and the Blood replay workers use
