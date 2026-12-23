@@ -13,8 +13,9 @@ Set `BLOOD` to override the compiler path for the runner. The script builds a
 release dylib and its C header, then compiles the harness and the original
 SwmCore sources together with `swiftc -O -whole-module-optimization`.
 Generated files stay under the experiment's ignored .build and .blood directories.
-The production Swift package and daemon do not load Blood. The comparison needs
-neither a running daemon nor Accessibility access.
+The production Swift package and daemon do not load Blood. The standalone runner needs
+neither a running daemon nor Accessibility access. Only the opt-in
+[real window benchmark](#live-macos-frame-delivery) requires Accessibility.
 
 ## What is compared
 
@@ -320,6 +321,51 @@ warmup. Median time per change was 30.10 µs for Swift, 33.65 µs for independen
 Blood and 39.38 µs for checked delivery. The short batches are sensitive
 to scheduling noise. With the default settlement delay in an earlier run,
 Swift and checked delivery both took about 104 ms per change.
+
+## Live macOS frame delivery
+
+Run `experiments/blood/daemon live` separately from the other staged
+commands. This opt-in benchmark requires a logged-in graphical macOS
+session and Accessibility access for the test process. It checks existing
+permission without requesting it. The normal test suite does not run it.
+
+The script compiles a separate AppKit accessory helper and runs the staged
+release test once per backend. Each test launches its own helper with four
+nearly transparent, nonactivating utility panels that ignore mouse events.
+The test selects only AX windows belonging to that child PID and checks
+their subroles and titles. The normal swm daemon ignores accessory panels
+with this subrole. The helper is terminated on test exit and has a 90-second
+lifetime limit. No daemon is started or stopped and no IPC commands are sent.
+
+The staged build exposes the existing AnimationAXHandles type to the test.
+Tiling sends Dwindle, Master and Monocle changes through the production
+reconciler, application lane, AX reads and AX writes. The test supplies
+synthetic tiling eligibility and Space membership for the panels, using
+a region of up to 800 × 600 points on the primary screen. It excludes
+discovery, IPC, user configuration, animation interpolation and unrelated
+applications. On-screen presentation time is outside the measurement.
+
+For each settlement delay the test discards six warmup changes and measures
+30 more from command dispatch until the reconciler is idle. It yields while
+waiting at zero delay and polls at 1 ms with the normal 100 ms delay.
+Outside timing it reads back all four AX frames, validates them against the
+active layout plan and compares the entire sequence to the Swift run.
+A checked fallback or frame mismatch fails the test.
+
+On the same M5 Mac, three runs of the release test verified 2,592 AX
+frames including warmups. Each column shows the median of three per-run
+statistics in milliseconds per layout change. The runner prints nanoseconds.
+
+| Backend | Zero delay median | Zero delay p95 | 100 ms delay median | 100 ms delay p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Swift | 1.576 | 6.168 | 105.191 | 109.825 |
+| Blood | 1.622 | 6.185 | 105.673 | 106.966 |
+| Checked | 1.605 | 6.541 | 105.701 | 111.192 |
+
+Swift and Blood traded places between runs at zero delay. With normal
+settlement, the difference between their medians was under 0.5 ms.
+These results show no consistent delivery advantage for Blood. The small
+sample, fixed backend order and single helper app limit generalization.
 
 ## Boundary
 

@@ -7,11 +7,17 @@ native="$PWD/.build/native"
 "${BLOOD:-$HOME/.blood/bin/blood}" build . --release --emit staticlib \
   --emit-header "$native/layout.h" -o "$native/libtiler.a"
 echo 'module CTiler { header "layout.h" export * }' > "$native/module.modulemap"
-python3 stage.py
+python3 stage.py "${1:-build}"
 args=(--package-path .build/daemon -Xswiftc -I -Xswiftc "$native" -Xlinker "$native/libtiler.a")
 case "${1:-build}" in
-  test|bench)
-    if [[ "$1" == bench ]]; then
+  test|bench|live)
+    if [[ "$1" == live ]]; then
+      export SWM_LIVE_PANELS="$PWD/.build/LivePanels"
+      export SWM_DELIVERY_REFERENCE="$PWD/.build/live-frames.json"
+      rm -f "$SWM_DELIVERY_REFERENCE"
+      swiftc integration/LivePanels.swift -o "$SWM_LIVE_PANELS"
+      args+=(-c release --filter benchmarkLiveBlood)
+    elif [[ "$1" == bench ]]; then
       export SWM_DELIVERY_BENCH=1
       export SWM_DELIVERY_REFERENCE="$PWD/.build/delivery-frames.json"
       rm -f "$SWM_DELIVERY_REFERENCE"
@@ -26,5 +32,5 @@ case "${1:-build}" in
     done ;;
   build) swift build -c release "${args[@]}" --product swm
          echo "$PWD/.build/daemon/.build/release/swm" ;;
-  *) echo 'usage: daemon [build|test|bench]' >&2; exit 2 ;;
+  *) echo 'usage: daemon [build|test|bench|live]' >&2; exit 2 ;;
 esac

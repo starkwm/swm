@@ -1,6 +1,7 @@
 """Assemble a disposable SwiftPM package with a checked event backend."""
 from pathlib import Path
 import shutil
+import sys
 
 here = Path(__file__).resolve().parent
 root = here.parents[1]
@@ -47,3 +48,9 @@ patch(shell.with_name("Tiling+Invariants.swift"), [
 
 shutil.copy2(here / "integration/BackendTests.swift", stage / "Tests/SwmCoreTests")
 shutil.copy2(here / "integration/DeliveryBenchmark.swift", stage / "Tests/SwmLibTests")
+
+if sys.argv[1:] == ["live"]:
+    patch(stage / "Sources/SwmLib/Platform/Animation/AnimationFrameDelivery.swift", [
+        ("private final class AnimationAXHandles", "final class AnimationAXHandles"),
+    ])
+    shutil.copy2(here / "integration/LiveBenchmark.swift", stage / "Tests/SwmLibTests")
