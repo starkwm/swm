@@ -2,17 +2,21 @@ import CoreGraphics
 
 struct Trace {
   var swift = TilingModel()
-  var blood = EventMachine()
+  var native = NativeMachine()
+  var full = NativeMachine(incremental: false)
   var steps = 0
 
   mutating func run(_ events: [TilingInput]) {
     for input in events {
       steps += 1
       let expected = swift.update(input)
-      let actual = blood.update(input)
+      let actual = native.update(input)
+      let baseline = full.update(input)
+      let blood = native.read()
       let label = "event \(steps) \(input)"
       requireParity(
         ordered(actual) == ordered(expected), "\(label)\nBlood \(actual)\nSwift \(expected)")
+      requireParity(ordered(baseline) == ordered(expected), label + " full snapshot")
       let s = blood.state
       requireParity(
         s.timer == flag(swift.scheduledTimers.contains(.reconcile))
@@ -206,6 +210,14 @@ func checkEvents() throws -> Int {
   replay.run(mixedEvents())
   var changes = Trace()
   changes.run(displayChanges())
+  for trace in [replay, changes] {
+    let direct = trace.native.increments
+    let layouts = trace.native.layoutUpdates
+    requireParity(direct > 0 && layouts > 0, "incremental paths unused")
+    print(
+      "Storage for \(trace.steps) events: \(direct) direct, \(layouts) layout, \(trace.steps-direct-layouts) full"
+    )
+  }
   return total + move.steps + interrupted.steps + replay.steps + changes.steps
 }
 
@@ -303,4 +315,37 @@ func checkShellQueries() -> Int {
     }
   }
   return count
+}
+
+// Invalid lengths must be rejected before any output is written.
+func checkStore() {
+  var header = tiler_Ledger()
+  var layout = tiler_SavedLayout()
+  layout.fields.count = 1
+  requireParity(swm_save(0, &header, 1, &layout, 1, nil, 0, nil, 0, nil, 0) == 0, "missing tree")
+  layout.fields.count = 0
+  layout.spacing.count = 1
+  requireParity(swm_save(0, &header, 1, &layout, 1, nil, 0, nil, 0, nil, 0) == 0, "missing context")
+  let handle = swm_save(0, &header, 1, nil, 0, nil, 0, nil, 0, nil, 0)
+  requireParity(handle != 0, "empty store")
+  defer { requireParity(swm_drop(handle) == 1, "drop store") }
+  var signal = tiler_Event(kind: Signal.activate.rawValue, arg: 0, space: 99)
+  var work = [UInt32](repeating: 0, count: 6)
+  requireParity(swm_increment(handle, &signal, 1, &work, 5) == -1, "undersized work list")
+  signal.kind = Signal.snapshot.rawValue
+  requireParity(swm_increment(handle, &signal, 1, &work, 6) == -1, "unsupported fast path")
+  var status = tiler_LoopState()
+  requireParity(
+    swm_status(handle, &status, 1) == 1 && status.current == 0, "failed update mutated state")
+  layout.spacing.count = 0
+  requireParity(
+    swm_save(handle, &header, 1, &layout, 1, nil, 0, nil, 0, nil, 0) == 0, "incompatible reuse")
+  header.pending = 42
+  requireParity(
+    swm_load(handle, &header, 1, &layout, 1, nil, 0, nil, 0, nil, 0) == -1 && header.pending == 42,
+    "wrong output size")
+  requireParity(
+    swm_load(handle, &header, 1, nil, 0, nil, 0, nil, 0, nil, 0) == 1 && header.pending == 0,
+    "read after rejection")
+  requireParity(swm_owner(handle, 42) == 1, "absent window")
 }

@@ -8,7 +8,7 @@ enum Signal: UInt32 {
     moved, focus, frame, title, overrideWindow
 }
 
-private enum Work: UInt32 {
+enum Work: UInt32 {
   case end, schedule, cancel, snapshot, visible, specific, membership, poll, stop
   case changed, facts, recovered, suspend, begin, finish, reconciled, follow, retry, cancelAll,
     moved, pending, focused, invalidate, float, tile

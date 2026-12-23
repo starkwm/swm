@@ -4,8 +4,9 @@ Package {
     toolchain: "0.0.19"
     ffi: Ffi { symbols: [
         "swm_layout", "swm_edit", "swm_resolve", "swm_neighbor", "swm_grid",
-        "swm_frame", "swm_mutation", "swm_topology", "swm_step", "swm_compare",
+        "swm_frame", "swm_mutation", "swm_topology", "swm_assign_slots", "swm_step", "swm_compare",
         "swm_rules", "swm_classify", "swm_fit", "swm_layouts", "swm_animations",
-        "swm_parse", "swm_plan", "swm_event", "swm_attempt", "swm_complete", "swm_control"
+        "swm_parse", "swm_plan", "swm_event", "swm_attempt", "swm_complete", "swm_control",
+        "swm_save", "swm_load", "swm_drop", "swm_increment", "swm_status", "swm_owner", "calloc", "free"
     ] }
 }

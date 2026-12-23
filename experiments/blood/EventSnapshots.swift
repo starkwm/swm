@@ -40,11 +40,12 @@ extension EventMachine {
     previousFloating = Set(decisions.filter { $0.value.floating != 0 }.keys)
     var next = [UInt32: tiler_Decision]()
     var count: UInt32 = 0
-    for w in s.windows.sorted(by: { $0.id < $1.id }) {
+    let windows = s.windows.sorted { $0.id < $1.id }
+    let records = snap.facts(
+      windows, slots: available, previous: prior, moving: moving,
+      interacting: context.interactingWindowIDs, manual: manual)
+    for (w, facts) in zip(windows, records) {
       let id = w.id
-      let facts = snap.facts(
-        w, previous: prior[id] ?? 0, moving: moving.contains(id),
-        interacting: context.interactingWindowIDs.contains(id), manual: manual[id])
       let d = resolve(w, facts: facts, slots: available, spaces: spaces, targets: targets)
       next[id] = d
       let p = table.decode(d.request)
@@ -76,11 +77,8 @@ extension EventMachine {
       swm_layouts(available, n, snap.spaces, snap.spaces.count, previous, n, &sources, n) == 1,
       "layouts ABI")
     let live = s.windows
-    let facts = live.map {
-      snap.facts(
-        $0, previous: prior[$0.id] ?? 0, moving: moving.contains($0.id),
-        interacting: false, manual: manual[$0.id])
-    }
+    let facts = snap.facts(
+      live, slots: available, previous: prior, moving: moving, interacting: [], manual: manual)
     let resolved = live.map { decisions[$0.id] ?? tiler_Decision() }
     let count = live.count
     rows = Array(repeating: tiler_Assignment(), count: count)

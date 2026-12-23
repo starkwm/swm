@@ -51,3 +51,39 @@ func ordered(_ update: TilingUpdate) -> TilingUpdate {
   flush()
   return result
 }
+
+// A context leaf can carry an explicitly recorded zero minimum.
+func encodeNodes(
+  _ tree: TilingTree?, ids: [UInt32], minima: [UInt32: CGSize], markMinimum: Bool = false
+) -> [tiler_Node] {
+  var buffer = [tiler_Node]()
+  buffer.reserveCapacity(tree == nil ? ids.count : max(0, 2 * ids.count - 1))
+  func append(_ id: CGWindowID) {
+    let m = minima[id] ?? .zero
+    buffer.append(
+      tiler_Node(
+        id: id, direction: markMinimum && minima[id] != nil ? 1 : 0, left: 0, right: 0, ratio: 0,
+        width: m.width, height: m.height))
+  }
+  func encode(_ tree: TilingTree) -> UInt64 {
+    switch tree {
+    case .leaf(let id): append(id)
+    case .branch(let a, let b, let split):
+      let left = encode(a)
+      let right = encode(b)
+      let axis: UInt32 =
+        switch split.direction {
+        case nil: 0
+        case .vertical: 1
+        case .horizontal: 2
+        }
+      buffer.append(
+        tiler_Node(
+          id: 0, direction: axis, left: left, right: right,
+          ratio: split.ratio, width: 0, height: 0))
+    }
+    return UInt64(buffer.count - 1)
+  }
+  if let tree = tree { _ = encode(tree) } else { ids.forEach(append) }
+  return buffer
+}

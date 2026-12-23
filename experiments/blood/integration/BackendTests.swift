@@ -17,6 +17,32 @@ struct BackendTests {
     }
   }
 
+  @Test func independentCopiesRetainTheirOwnHistory() {
+    var original = ShellBackend(activeSpaceID: 1, mode: "blood")
+    _ = original.update(.activeSpaceChanged(2))
+    var copy = original
+    for id in 3...100 {
+      _ = original.update(.activeSpaceChanged(UInt64(id)))
+    }
+    #expect(copy.activeSpace.current == 2)
+    #expect(copy.activeSpace.last == 1)
+    _ = copy.update(.activeSpaceChanged(200))
+    #expect(copy.activeSpace.last == 2)
+    #expect(original.activeSpace.current == 100)
+    #expect(original.activeSpace.last == 99)
+  }
+
+  @Test func layoutEditsDetachFromSharedStorage() {
+    var original = ShellBackend(activeSpaceID: 10, mode: "blood")
+    _ = original.update(.command(.setLayout(.master, spaceID: nil)))
+    var copy = original
+    _ = original.update(.command(.setLayout(.dwindle, spaceID: nil)))
+    #expect(copy.defaults.selection == .master)
+    _ = copy.update(.command(.setLayout(.monocle, spaceID: nil)))
+    #expect(copy.defaults.selection == .monocle)
+    #expect(original.defaults.selection == .dwindle)
+  }
+
   @Test func defaultUsesSwift() {
     var backend = CheckedBackend(activeSpaceID: nil, enabled: false)
     let reference = TilingUpdate(effects: [.readMembership])

@@ -33,6 +33,7 @@ print("Matched \(checkParsing()) parser cases and \(try checkRules()) rule cases
 print("Matched \(try checkReconciliation()) reconciliation snapshots")
 print("Matched \(try checkEvents()) event updates")
 if args == ["--bench"] { benchmark() }
+checkStore()
 blood_thread_leave()
 print("Matched \(checkShellQueries()) shell query steps")
 if !args.isEmpty { try benchmarkEvents() }

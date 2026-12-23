@@ -10,7 +10,8 @@ let dispositions: [WindowDisposition?] = [
 package struct ShellBackend {
   private let mode: String
   private var reference: TilingModel?
-  private var independent: EventMachine?
+  private var native: NativeMachine?
+  private var independent: EventMachine? { native?.read() }
   private var verifier: CheckedBackend
   package var usesSwiftModel: Bool { reference != nil }
   package var checkedInputs: Int { verifier.accepted }
@@ -20,9 +21,7 @@ package struct ShellBackend {
     self.mode = mode ?? "swift"
     verifier = CheckedBackend(activeSpaceID: activeSpaceID, enabled: mode == "checked")
     if mode == "blood" {
-      independent = EventMachine()
-      independent?.state.current = activeSpaceID ?? 0
-      independent?.state.last = activeSpaceID ?? 0
+      native = NativeMachine(activeSpaceID: activeSpaceID)
     } else {
       reference = TilingModel(activeSpaceID: activeSpaceID)
     }
@@ -39,35 +38,36 @@ package struct ShellBackend {
     }
     precondition(blood_thread_enter() == 0)
     defer { blood_thread_leave() }
-    let result = independent!.update(input)
+    let result = native!.update(input)
     // Rule parsing is transactional. Preserve the old table on rejection.
-    if independent!.unsupported {
-      independent!.unsupported = false
+    if native!.unsupported {
+      native!.unsupported = false
       return TilingUpdate(result: .ignored)
     }
     return result
   }
 
-  package var rules: [WindowRule] { reference?.rules ?? independent!.table.rules }
+  package var rules: [WindowRule] { reference?.rules ?? native!.table.rules }
   package var defaults: TilingLayoutState {
     reference?.defaults ?? Layout(settings: independent!.defaults).snapshot([])
   }
   package var spaceSettings: SpaceSettingsStore {
     if let reference { return reference.spaceSettings }
     var store = SpaceSettingsStore()
-    store.restore(independent!.space)
+    store.restore(native!.space)
     return store
   }
   package var activeSpace: (current: UInt64?, last: UInt64?) {
     if let reference { return (reference.activeSpace.current, reference.activeSpace.last) }
-    let s = independent!.state
+    let s = native!.status
     return (s.current == 0 ? nil : s.current, s.last == 0 ? nil : s.last)
   }
   package var scheduledTimers: Set<TilingTimer> {
     if let reference { return reference.scheduledTimers }
     var timers = Set<TilingTimer>()
-    if independent!.state.timer != 0 { timers.insert(.reconcile) }
-    if independent!.state.polling != 0 { timers.insert(.membershipPoll) }
+    let status = native!.status
+    if status.timer != 0 { timers.insert(.reconcile) }
+    if status.polling != 0 { timers.insert(.membershipPoll) }
     return timers
   }
   package var layouts: [TilingLayoutID: TilingLayoutState] {
@@ -81,11 +81,12 @@ package struct ShellBackend {
   }
   package var windowLayouts: [UInt32: TilingLayoutID?] {
     if let reference { return reference.windows.mapValues(\.layoutID) }
-    return independent!.prior.mapValues(independent!.key)
+    let b = independent!
+    return b.prior.mapValues(b.key)
   }
   package func layoutID(of id: UInt32) -> TilingLayoutID? {
     if let reference { return reference.layoutID(of: id) }
-    return independent!.key(independent!.prior[id] ?? 0)
+    return native!.owner(id)
   }
   package func layoutIDs(for space: UInt64) -> [TilingLayoutID] {
     reference?.layoutIDs(for: space)

@@ -57,3 +57,22 @@ pub fn topology(spaces: [Space], visible_spaces: [Space], displays: [u32],
     }
     1
 }
+
+// The available bit already accounts for display aliases. Match each
+// window's sole normal Space without recomputing the topology grid.
+@export("swm_assign_slots")
+pub fn assign_slots(slots: [Slot], normal: [u64], mut facts: [Facts]) -> i32 {
+    if normal.len() != facts.len() { return -1 }
+    for i in 0..facts.len() {
+        facts[i].current = 0
+        if facts[i].normal != 1 { continue }
+        for j in 0..slots.len() {
+            let s = slots[j]
+            if s.available != 0 && s.space == normal[i] && s.display == facts[i].display {
+                facts[i].current = (j + 1).to_u32()
+                break
+            }
+        }
+    }
+    1
+}

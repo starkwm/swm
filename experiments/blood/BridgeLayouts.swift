@@ -38,13 +38,13 @@ struct Snapshot {
     screens = topology.displaysByID.keys.sorted().map { token($0) }
   }
 
-  func flags(_ membership: Set<UInt64> = [], _ display: UInt32 = 0) -> [UInt32] {
+  func flags() -> [UInt32] {
     let count = spaces.count * (1 + screens.count)
     var output = Array(repeating: UInt32(0), count: count)
     requireParity(
       swm_topology(
-        spaces, spaces.count, visible, visible.count, screens, screens.count, Array(membership),
-        membership.count, display, &output, count) == 1, "topology")
+        spaces, spaces.count, visible, visible.count, screens, screens.count, nil, 0, 0, &output,
+        count) == 1, "topology")
     return keys.map { k in
       guard let i = spaces.firstIndex(where: { $0.id == k.spaceID }),
         let j = screens.firstIndex(of: token(k.displayID))
@@ -54,21 +54,40 @@ struct Snapshot {
   }
 
   func facts(
-    _ w: TilingWindowSnapshot, previous: UInt32, moving: Bool, interacting: Bool, manual: Bool?
-  ) -> tiler_Facts {
-    let ids = topology.spaceIDsByWindowID[w.id] ?? []
-    let display = w.displayID.map { tokens[$0] ?? UInt32.max } ?? 0
-    let current = flags(ids, display).firstIndex(where: { $0 & 4 != 0 }).map { UInt32($0 + 1) } ?? 0
-    let types = ids.compactMap { topology.spacesByID[$0]?.type }
-    return .init(
-      id: w.id, current: current, previous: previous, display: display,
-      normal: UInt32(types.filter { $0 == .normal }.count),
-      fullscreen: flag(types.contains(.fullscreen)),
-      standard: flag(w.subrole == "AXStandardWindow"), movable: flag(w.isMovable),
-      resizable: flag(w.isResizable),
-      minimized: flag(w.isMinimized), dialog: flag(w.isDialog),
-      missing: flag(w.hasUnavailableFacts),
-      moving: flag(moving), interacting: flag(interacting), manual: policy(manual.map { !$0 }))
+    _ windows: [TilingWindowSnapshot], slots: [tiler_Slot], previous: [UInt32: UInt32],
+    moving: Set<UInt32>, interacting: Set<UInt32>, manual: [UInt32: Bool]
+  ) -> [tiler_Facts] {
+    var normal = [UInt64]()
+    normal.reserveCapacity(windows.count)
+    var result = windows.map { w -> tiler_Facts in
+      var count: UInt32 = 0
+      var space: UInt64 = 0
+      var fullscreen = false
+      for id in topology.spaceIDsByWindowID[w.id] ?? [] {
+        switch topology.spacesByID[id]?.type {
+        case .normal:
+          count += 1
+          space = id
+        case .fullscreen: fullscreen = true
+        default: break
+        }
+      }
+      normal.append(space)
+      let display = w.displayID.map { tokens[$0] ?? UInt32.max } ?? 0
+      return .init(
+        id: w.id, current: 0, previous: previous[w.id] ?? 0, display: display,
+        normal: count, fullscreen: flag(fullscreen),
+        standard: flag(w.subrole == "AXStandardWindow"), movable: flag(w.isMovable),
+        resizable: flag(w.isResizable),
+        minimized: flag(w.isMinimized), dialog: flag(w.isDialog),
+        missing: flag(w.hasUnavailableFacts),
+        moving: flag(moving.contains(w.id)), interacting: flag(interacting.contains(w.id)),
+        manual: policy(manual[w.id].map { !$0 }))
+    }
+    requireParity(
+      swm_assign_slots(slots, slots.count, normal, normal.count, &result, windows.count) == 1,
+      "slot assignment")
+    return result
   }
 }
 

@@ -115,8 +115,8 @@ The runner reports the failing event and its position in the trace.
   work items and calls the same rule, tree and layout routines as the earlier
   suites. A refused frame can increase either minimum dimension. Pending
   batches defer the refit until delivery completes.
-- **Swift adapter** stores the typed snapshots, settings, window and layout
-  dictionaries, follow-ups and frame buffers. It dispatches commands across
+- **Swift adapter** stores typed platform snapshots, Space settings, rule
+  metadata and display names. It dispatches commands across
   layouts, computes set and context differences, and translates Blood work
   items into TilingEffects. Replay never executes those effects on macOS. Timers,
   reads and placement replies advance only through explicit replay inputs.
@@ -125,6 +125,56 @@ The experiment is a hybrid implementation. The reducer runs through several
 C calls per input. The ABI assumes nonzero Space IDs and trusted input.
 Each snapshot assigns display tokens dynamically and remaps previous window
 assignments before dropping obsolete layouts.
+
+## Native state ownership
+
+The event suite, both Blood daemon modes and the Blood replay workers use
+`NativeMachine.swift` and `store.blood`. Blood owns a single allocation
+with the following sections.
+
+- Layout slots, settings, visibility, focus and postorder trees
+- Dwindle attempts and their original trees, bounds, padding, gaps and minima
+- Window assignments, rule decisions, placement history, manual overrides,
+  learned minima, moves and missing facts
+- Timer flags, active Space history, reconcile stage, outstanding placements,
+  retry state, pending focus and ordered follow-ups
+
+Assignments and decisions can refer to different windows during placement.
+Presence bits distinguish absent records from zero values. A follow-up can
+refer to a removed display, so its name stays interned until the work drains.
+
+Swift retains an opaque handle and section lengths. Copies share a snapshot
+until either copy changes. Only a uniquely referenced handle can be mutated
+in place. A shared handle takes the full copy path. ARC releases the last
+reference through `swm_drop`. The private ABI requires live handles, serialized
+access and exclusive ownership for mutation. Forged, stale or double-freed
+handles are unsafe. Allocation failure stops the experiment.
+
+The runner reports how often each update path runs.
+
+- **Direct** uses `swm_increment` for focus, frame changes, timer firings,
+  active Space changes and reconcile requests. Blood applies the event to
+  the existing records and returns ordered effects in one call. A pending
+  visible reflow can be appended once without growing the follow-up array.
+- **Layout** reuses the native window records. Swift reads assignments,
+  minima and the edited window's decision for layout commands. It still
+  receives the window buffer on load. On commit Blood rewrites the layout
+  sections in place if their lengths match. Resizing copies the window
+  table within Blood.
+- **Full** rebuilds the snapshot for reconciliation, rule changes, manual
+  overrides, asynchronous placement and delivery replies, and shared state.
+  Window assignments are matched against the display grid in a batch per
+  reconciliation pass via `swm_assign_slots`.
+
+`swm_status` reads the event state directly. `swm_owner` scans native window
+records for a layout slot. Other queries still reconstruct temporary Swift
+dictionaries via `swm_load`. The adapter retains the typed topology, pending
+platform snapshot, rule table, Space overrides and token names between events.
+
+The standalone suite checks both full and incremental results against Swift.
+It checks malformed counts, an empty snapshot, missing windows, incompatible
+reuse and a valid read after rejected updates. The staged tests also exercise
+copying, updating and releasing snapshots independently.
 
 ## Experimental daemon backends
 
@@ -148,7 +198,7 @@ The staged binary reads `SWM_EXPERIMENTAL_BACKEND` when Tiling starts.
 - `blood` now runs independently. It creates no TilingModel. The Swift adapter
   reads Blood timer flags and Space history, decodes layout trees and window
   assignments, handles query filtering and calls Blood for frame plans.
-  Swift still owns the adapter dictionaries, buffers and platform services.
+  Swift owns temporary working buffers and platform services.
   An unsupported rule update returns ignored and preserves existing rules.
   There is no live Swift state for fallback.
 - `checked` gives the previous phase's checked behaviour. Swift provides
@@ -184,16 +234,24 @@ Peak RSS includes the whole worker, runtime and fixtures. Small differences
 can vary between runs.
 
 Sample on Apple M5, macOS 27.2.1, Swift 6.4.4 and Blood 0.0.19. Each cell
-gives milliseconds per trace and peak MiB.
+gives milliseconds per trace and peak MiB, taking the median of three
+independent runs of `experiments/blood/.build/compare --events` after building.
 
-| Trace | Swift | Blood hybrid | Checked |
-| --- | ---: | ---: | ---: |
-| Mixed (602 inputs) | 3.097 / 7.4 | 1.912 / 7.7 | 5.674 / 8.0 |
-| Screens (201 inputs) | 1.676 / 7.2 | 0.923 / 7.2 | 2.775 / 7.7 |
+| Trace | Swift | Blood full | Blood incremental | Checked |
+| --- | ---: | ---: | ---: | ---: |
+| Mixed (602 inputs) | 3.081 / 7.5 | 3.532 / 8.0 | 2.835 / 7.9 | 6.273 / 8.3 |
+| Screens (201 inputs) | 1.703 / 7.2 | 1.338 / 7.5 | 0.966 / 7.4 | 2.805 / 7.9 |
 
-The hybrid replay registers the Blood runtime once per worker. The daemon
-registers it on each input and each Blood plan query. Running and comparing both models
-increased elapsed time on both.
+`full` disables incremental storage in the same binary. Both Blood workers
+use batched topology and register the runtime once per worker. The daemon
+registers it on each input and each Blood plan query. Checked mode uses
+incremental storage and runs the Swift reference alongside it.
+
+Mixed replay used 121 direct updates, 337 layout commits and 144 full
+commits. Screens used 80 direct, 80 layout and 41 full. The phase 8 sample
+before batching and incremental updates took 3.867 ms and 1.641 ms for
+Blood respectively. Use the same-run full worker to isolate the storage
+change from the topology change.
 
 `daemon bench` measures release builds from Tiling.send through asynchronous
 frame delivery until the reconciler is idle. Four fake windows cycle through
@@ -201,22 +259,21 @@ Dwindle, Master and Monocle with animations and the 100 ms settlement delay
 disabled. After 30 warmup changes, it reports the median of seven batches
 of 30 changes. Outside the timer it verifies each frame against the active
 plan and compares the complete sequence to the Swift run. Scheduling and
-yielding are included. This test uses
-FakePlatform and a fake application, so it excludes IPC, Accessibility and
-WindowServer latency.
+yielding are included. This test uses FakePlatform and a fake application,
+so it excludes IPC, Accessibility and WindowServer latency.
 
 On the same machine all three runs delivered the same 960 frames including
-warmup. Median time per change was 30.76 µs for Swift, 30.27 µs for independent
-Blood and 35.07 µs for checked delivery. The gap between independent Blood
-and Swift is small enough that scheduling noise could explain it. With the
-default settlement delay in an earlier run, Swift and checked delivery both
-took about 104 ms per change.
+warmup. Median time per change was 30.10 µs for Swift, 33.65 µs for independent
+Blood and 39.38 µs for checked delivery. The short batches are sensitive
+to scheduling noise. With the default settlement delay in an earlier run,
+Swift and checked delivery both took about 104 ms per change.
 
 ## Boundary
 
-Swift owns all buffers. Blood's generated header describes each slice as a
+Swift owns the transfer buffers. Blood's header describes each slice as a
 pointer and a count. Input and output buffers are disjoint. The harness enters
-and leaves the Blood runtime on one thread. No pointers survive the call.
+and leaves the Blood runtime on one thread. Only the opaque store handle
+survives across calls.
 
 - Dwindle uses postorder nodes with the root last. Nonzero IDs are leaves with
   their known minimum sizes. ID zero denotes a branch with two child indices,

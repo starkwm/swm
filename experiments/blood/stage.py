@@ -16,7 +16,7 @@ for tree in ("Sources", "Tests"):
 
 core = stage / "Sources/SwmCore/Blood"
 core.mkdir()
-for stem in ("ShellBackend", "Backend", "Bridge", "BridgeLayouts", "BridgeRules", "Events",
+for stem in ("NativeMachine", "ShellBackend", "Backend", "Bridge", "BridgeLayouts", "BridgeRules", "Events",
              "EventCommands", "EventSnapshots", "EventPlans"):
     source = (here / f"{stem}.swift").read_text()
     (core / f"{stem}.swift").write_text("import CTiler\n" + source)

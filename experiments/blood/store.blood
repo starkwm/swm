@@ -1,0 +1,271 @@
+namespace tiler
+
+// One allocation per model, shared until mutation. Only Blood dereferences the
+// handle. Sections are ordered by decreasing alignment (eight, then four).
+extern service Heap {
+    fn calloc(count: u64, size: u64) -> u64 = "calloc"
+    fn free(address: u64) = "free"
+}
+
+@repr(C) @derive(Copy)
+pub struct Preferences {
+    master: f64, split: f64, mode: u32, edge: u32, preserve: u32, focus: u32
+}
+
+@repr(C) @derive(Copy)
+struct Counts {
+    pending: u32, append_visible: u32,
+    layouts: u64, nodes: u64, windows: u64, tasks: u64
+}
+
+@repr(C) @derive(Copy)
+pub struct LayoutFields {
+    settings: Preferences, attempt: Attempt, count: u32, present: u32
+}
+
+@repr(C) @derive(Copy)
+pub struct SavedSpacing {
+    gap: i64, top: i64, bottom: i64, left: i64, right: i64, count: u64
+}
+
+@repr(C)
+pub struct SavedLayout { fields: LayoutFields, bounds: Rect, spacing: SavedSpacing }
+
+@repr(C) @derive(Copy)
+pub struct WindowFields {
+    width: f64, height: f64, assignment: Assignment,
+    id: u32, flags: u32, prior: u32, manual: u32
+}
+
+@repr(C) @derive(Copy)
+pub struct Follow { id: u32, slot: u32 }
+
+@repr(C)
+pub struct Ledger { events: LoopState, defaults: Preferences, pending: u32, append_visible: u32 }
+
+@repr(C)
+pub struct SavedWindow { fields: WindowFields, decision: Decision }
+
+@repr(C) @derive(Copy)
+struct Offsets { events: u64, defaults: u64, layouts: u64, nodes: u64, windows: u64, decisions: u64, tasks: u64, end: u64 }
+
+fn sections(base: u64, h: Counts) -> Offsets {
+    let events = base + std.mem.size_of<Counts>()
+    let defaults = events + std.mem.size_of<LoopState>()
+    let layouts = defaults + std.mem.size_of<Preferences>()
+    let nodes = layouts + h.layouts * std.mem.size_of<SavedLayout>()
+    let windows = nodes + h.nodes * std.mem.size_of<Node>()
+    let decisions = windows + h.windows * std.mem.size_of<WindowFields>()
+    let tasks = decisions + h.windows * std.mem.size_of<Decision>()
+    let end = tasks + h.tasks * std.mem.size_of<Follow>()
+    Offsets { events, defaults, layouts, nodes, windows, decisions, tasks, end }
+}
+
+@export("swm_save")
+pub fn save(previous: u64, header: [Ledger], layouts: [SavedLayout], nodes: [Node],
+            windows: [SavedWindow], tasks: [Follow]) -> u64 {
+    if header.len() != 1 { return 0 }
+    let h = Counts { layouts: layouts.len(), nodes: nodes.len(), windows: windows.len(),
+                     tasks: tasks.len(), pending: header[0].pending, append_visible: 0 }
+    let used: u64 = 0
+    for layout in layouts {
+        if layout.fields.count.to_u64() > nodes.len() - used { return 0 }
+        used += layout.fields.count.to_u64()
+        if layout.spacing.count > nodes.len() - used { return 0 }
+        used += layout.spacing.count
+    }
+    if used != nodes.len() { return 0 }
+    provide { Heap, std.Unsafe } {
+        // Layout-only commits preserve the entire window table. Reuse the
+        // unique allocation when all sections still fit at the same offsets.
+        let base: u64 = 0
+        if previous != 0 {
+            if windows.len() != 0 { return 0 }
+            let old = std.ffi.Ptr.from_raw<Counts>(previous).read()
+            if old.layouts != h.layouts { return 0 }
+            h.windows = old.windows
+            if old.nodes == h.nodes && old.tasks == h.tasks { base = previous }
+        }
+        if base == 0 { base = Heap.calloc(1, sections(0, h).end) }
+        if base == 0 { return 0 }
+        let p = sections(base, h)
+        std.ffi.MutPtr.from_raw<Counts>(base).write(h)
+        std.ffi.MutPtr.from_raw<LoopState>(p.events).write(header[0].events)
+        std.ffi.MutPtr.from_raw<Preferences>(p.defaults).write(header[0].defaults)
+        let ls = std.ffi.MutPtr.from_raw<LayoutFields>(p.layouts)
+        let start = p.layouts + h.layouts * std.mem.size_of<LayoutFields>()
+        let bounds = std.ffi.MutPtr.from_raw<Rect>(start)
+        let spacing = std.ffi.MutPtr.from_raw<SavedSpacing>(start + h.layouts * std.mem.size_of<Rect>())
+        for i in 0..h.layouts {
+            ls.write_at(i, layouts[i].fields)
+            bounds.write_at(i, layouts[i].bounds)
+            spacing.write_at(i, layouts[i].spacing)
+        }
+        let ns = std.ffi.MutPtr.from_raw<Node>(p.nodes)
+        for i in 0..h.nodes { ns.write_at(i, nodes[i]) }
+        let ws = std.ffi.MutPtr.from_raw<WindowFields>(p.windows)
+        let ds = std.ffi.MutPtr.from_raw<Decision>(p.decisions)
+        if previous == 0 {
+            for i in 0..h.windows {
+                ws.write_at(i, windows[i].fields)
+                ds.write_at(i, windows[i].decision)
+            }
+        } else if previous != base {
+            let old = sections(previous, std.ffi.Ptr.from_raw<Counts>(previous).read())
+            let fields = std.ffi.Ptr.from_raw<WindowFields>(old.windows)
+            let rules = std.ffi.Ptr.from_raw<Decision>(old.decisions)
+            for i in 0..h.windows {
+                ws.write_at(i, fields.read_at(i))
+                ds.write_at(i, rules.read_at(i))
+            }
+        }
+        let fs = std.ffi.MutPtr.from_raw<Follow>(p.tasks)
+        for i in 0..h.tasks { fs.write_at(i, tasks[i]) }
+        base
+    }
+}
+
+@export("swm_load")
+pub fn load(base: u64, mut header: [Ledger], mut layouts: [SavedLayout], mut nodes: [Node],
+            mut windows: [SavedWindow], mut tasks: [Follow]) -> i32 {
+    if base == 0 || header.len() != 1 { return -1 }
+    provide { std.Unsafe } {
+        let h = std.ffi.Ptr.from_raw<Counts>(base).read()
+        if layouts.len() != h.layouts || nodes.len() != h.nodes ||
+           windows.len() != h.windows || tasks.len() != h.tasks { return -1 }
+        let p = sections(base, h)
+        header[0] = Ledger { events: std.ffi.Ptr.from_raw<LoopState>(p.events).read(),
+                             defaults: std.ffi.Ptr.from_raw<Preferences>(p.defaults).read(), pending: h.pending, append_visible: h.append_visible }
+        let ls = std.ffi.Ptr.from_raw<LayoutFields>(p.layouts)
+        let start = p.layouts + h.layouts * std.mem.size_of<LayoutFields>()
+        let bounds = std.ffi.Ptr.from_raw<Rect>(start)
+        let spacing = std.ffi.Ptr.from_raw<SavedSpacing>(start + h.layouts * std.mem.size_of<Rect>())
+        for i in 0..h.layouts {
+            layouts[i] = SavedLayout { fields: ls.read_at(i), bounds: bounds.read_at(i), spacing: spacing.read_at(i) }
+        }
+        let ns = std.ffi.Ptr.from_raw<Node>(p.nodes)
+        for i in 0..h.nodes { nodes[i] = ns.read_at(i) }
+        let ws = std.ffi.Ptr.from_raw<WindowFields>(p.windows)
+        let ds = std.ffi.Ptr.from_raw<Decision>(p.decisions)
+        for i in 0..h.windows { windows[i] = SavedWindow { fields: ws.read_at(i), decision: ds.read_at(i) } }
+        let fs = std.ffi.Ptr.from_raw<Follow>(p.tasks)
+        for i in 0..h.tasks { tasks[i] = fs.read_at(i) }
+        1
+    }
+}
+
+// Hot shell reads need neither the trees nor the rule payloads.
+@export("swm_status")
+pub fn status(base: u64, mut state: [LoopState]) -> i32 {
+    if base == 0 || state.len() != 1 { return -1 }
+    provide { std.Unsafe } {
+        state[0] = std.ffi.Ptr.from_raw<LoopState>(base + std.mem.size_of<Counts>()).read()
+    }
+    1
+}
+
+@export("swm_owner")
+pub fn owner(base: u64, id: u32) -> u64 {
+    if base == 0 { return 0 }
+    provide { std.Unsafe } {
+        let h = std.ffi.Ptr.from_raw<Counts>(base).read()
+        let ws = std.ffi.Ptr.from_raw<WindowFields>(sections(base, h).windows)
+        for i in 0..h.windows {
+            let w = ws.read_at(i)
+            if w.id == id { return 1 + w.prior.to_u64() }
+        }
+        1
+    }
+}
+
+@export("swm_drop")
+pub fn drop_store(base: u64) -> i32 {
+    provide { Heap } { Heap.free(base) }
+    1
+}
+
+// Only a uniquely owned handle may enter this path. These signals cannot
+// change layout selection, so polling stays synchronized except on a tick.
+// The result is the usual work list with internal operations applied here.
+@export("swm_increment")
+pub fn increment(base: u64, inputs: [Event], mut out: [u32]) -> i32 {
+    if base == 0 || inputs.len() != 1 || out.len() < 6 { return -1 }
+    let e = inputs[0]
+    match e.kind {
+        0 | 2 | 3 | 8 | 9 | 18 | 19 => {},
+        _ => return -1
+    }
+    for x in mut out { x = 0 }
+    provide { std.Unsafe } {
+        let header = std.ffi.MutPtr.from_raw<Counts>(base)
+        let h = header.read()
+        let p = sections(base, h)
+        let at = std.ffi.MutPtr.from_raw<LoopState>(p.events)
+        let s = at.read()
+        let polling = s.polling
+        let slot: u64 = 0
+        let id = e.arg
+        if e.kind == 18 || e.kind == 19 {
+            let ws = std.ffi.Ptr.from_raw<WindowFields>(p.windows)
+            let ds = std.ffi.Ptr.from_raw<Decision>(p.decisions)
+            let floating: u32 = 0
+            for i in 0..h.windows {
+                let w = ws.read_at(i)
+                if w.id == id {
+                    slot = w.prior.to_u64()
+                    floating = ds.read_at(i).floating
+                    break
+                }
+            }
+            if slot > h.layouts { return -1 }
+            e.arg = floating
+            if e.kind == 18 {
+                h.pending = 0
+                e.arg = if floating != 0 { 2 } else if slot != 0 { 1 } else { 0 }
+            }
+        }
+        if reduce(mut s, e, mut out) != 1 { return -1 }
+        let ls = std.ffi.MutPtr.from_raw<LayoutFields>(p.layouts)
+        for tag in mut out {
+            match tag {
+                4 => {
+                    // A visible reflow is deduplicated and always appended
+                    // after the existing follow-ups. No array growth needed.
+                    let tasks = std.ffi.Ptr.from_raw<Follow>(p.tasks)
+                    h.append_visible = 1
+                    for i in 0..h.tasks {
+                        if tasks.read_at(i).slot == 0 { h.append_visible = 0; break }
+                    }
+                    tag = 0
+                },
+                20 => { h.pending = id; tag = 0 },
+                21 => {
+                    let l = ls.read_at(slot - 1)
+                    l.settings.focus = id
+                    ls.write_at(slot - 1, l)
+                    tag = 0
+                },
+                22 => {
+                    if slot != 0 {
+                        let l = ls.read_at(slot - 1)
+                        if l.attempt.verified != 0 {
+                            l.attempt.valid = 0
+                            l.present = l.present & 3
+                            ls.write_at(slot - 1, l)
+                        }
+                    }
+                    tag = 0
+                },
+                _ => {}
+            }
+        }
+        if e.kind == 3 && polling != 0 {
+            s.polling = polling
+            out[1] = 7
+        }
+        out[5] = s.targets
+        header.write(h)
+        at.write(s)
+        1
+    }
+}

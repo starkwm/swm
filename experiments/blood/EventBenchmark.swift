@@ -37,7 +37,7 @@ func displayChanges() -> [TilingInput] {
 }
 
 enum ReplayBackend: String, CaseIterable {
-  case swift, blood, checked
+  case swift, full, blood, checked
 }
 
 // Timed workers use independent state per replay. Every path consumes
@@ -62,8 +62,8 @@ private func replay(_ events: [TilingInput], _ backend: ReplayBackend) -> Int {
   case .swift:
     var model = TilingModel()
     for event in events { sum &+= consume(model.update(event)) }
-  case .blood:
-    var machine = EventMachine()
+  case .blood, .full:
+    var machine = NativeMachine(incremental: backend == .blood)
     for event in events { sum &+= consume(machine.update(event)) }
     precondition(!machine.unsupported)
   case .checked:
@@ -78,8 +78,8 @@ private func replay(_ events: [TilingInput], _ backend: ReplayBackend) -> Int {
 }
 
 func measureEvents(_ backend: ReplayBackend, _ name: String) {
-  if backend == .blood { precondition(blood_thread_enter() == 0) }
-  defer { if backend == .blood { blood_thread_leave() } }
+  if backend == .blood || backend == .full { precondition(blood_thread_enter() == 0) }
+  defer { if backend == .blood || backend == .full { blood_thread_leave() } }
   let events = name == "mixed" ? mixedEvents() : displayChanges()
   let expected = replay(events, backend)
   var samples = [UInt64]()

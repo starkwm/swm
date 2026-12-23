@@ -75,37 +75,8 @@ struct Request {
       left: Double(p.left), right: Double(p.right))
     let b = f.bounds
     bounds = tiler_Rect(x: b.minX, y: b.minY, w: b.width, h: b.height)
-    var buffer = [tiler_Node]()
-    buffer.reserveCapacity(f.tree == nil ? f.ids.count : 2 * f.ids.count - 1)
-    func append(_ id: CGWindowID) {
-      let m = f.minima[id] ?? .zero
-      buffer.append(
-        tiler_Node(
-          id: id, direction: 0, left: 0, right: 0, ratio: 0,
-          width: m.width, height: m.height))
-    }
-    func encode(_ tree: TilingTree) -> UInt64 {
-      switch tree {
-      case .leaf(let id): append(id)
-      case .branch(let a, let b, let split):
-        let left = encode(a)
-        let right = encode(b)
-        let axis: UInt32 =
-          switch split.direction {
-          case nil: 0
-          case .vertical: 1
-          case .horizontal: 2
-          }
-        buffer.append(
-          tiler_Node(
-            id: 0, direction: axis, left: left, right: right,
-            ratio: split.ratio, width: 0, height: 0))
-      }
-      return UInt64(buffer.count - 1)
-    }
-    if let tree = f.tree { _ = encode(tree) } else { f.ids.forEach(append) }
-    nodes = buffer
-    frames = Array(repeating: tiler_Rect(), count: buffer.count)
+    nodes = encodeNodes(f.tree, ids: f.ids, minima: f.minima)
+    frames = Array(repeating: tiler_Rect(), count: nodes.count)
   }
 
   mutating func invoke() -> Bool {
