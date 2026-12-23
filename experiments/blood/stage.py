@@ -16,30 +16,34 @@ for tree in ("Sources", "Tests"):
 
 core = stage / "Sources/SwmCore/Blood"
 core.mkdir()
-for stem in ("Backend", "Bridge", "BridgeLayouts", "BridgeRules", "Events",
+for stem in ("ShellBackend", "Backend", "Bridge", "BridgeLayouts", "BridgeRules", "Events",
              "EventCommands", "EventSnapshots", "EventPlans"):
     source = (here / f"{stem}.swift").read_text()
     (core / f"{stem}.swift").write_text("import CTiler\n" + source)
 
 shell = stage / "Sources/SwmLib/Runtime/Tiling/Tiling.swift"
-source = "import Foundation\n" + shell.read_text()
-for anchor, replacement in [
-    ("private(set) var model: TilingModel", """private(set) var model: TilingModel
-  private(set) var backend: CheckedBackend"""),
-    ("model = TilingModel(activeSpaceID: platform.spaces.activeSpaceID())", """let active = platform.spaces.activeSpaceID()
-    model = TilingModel(activeSpaceID: active)
-    backend = CheckedBackend(activeSpaceID: active,
-      enabled: ProcessInfo.processInfo.environment["SWM_EXPERIMENTAL_BACKEND"] == "blood")"""),
-    ("let update = model.update(input)", """let reference = model.update(input)
-    let update = backend.update(input, reference: reference)
-    #if CHECK_BLOOD
-    precondition(backend.accepted > 0 && !backend.fellBack, "Blood must handle every test input")
-    #endif"""),
-]:
-    if source.count(anchor) != 1:
-        raise SystemExit(f"Tiling.swift changed, review the experiment hook for {anchor}")
-    source = source.replace(anchor, replacement)
-shell.write_text(source)
+
+def patch(path, replacements):
+    source = path.read_text()
+    for anchor, replacement in replacements:
+        if source.count(anchor) != 1:
+            raise SystemExit(f"{path.name} changed, review the experiment hook for {anchor}")
+        source = source.replace(anchor, replacement)
+    path.write_text(source)
+
+
+patch(shell, [
+    ("import SwmCore", "import Foundation\nimport SwmCore"),
+    ("private(set) var model: TilingModel", "private(set) var model: ShellBackend"),
+    ("model = TilingModel(activeSpaceID: platform.spaces.activeSpaceID())",
+     """model = ShellBackend(activeSpaceID: platform.spaces.activeSpaceID(),
+      mode: ProcessInfo.processInfo.environment["SWM_EXPERIMENTAL_BACKEND"])"""),
+])
+patch(shell.with_name("Tiling+Invariants.swift"), [
+    ("(windowID, record) in model.windows", "(windowID, assignment) in model.windowLayouts"),
+    ("if let layoutID = record.layoutID", "if let layoutID = assignment"),
+    ("model.dwindleAttempts.keys", "model.attemptIDs"),
+])
 
 shutil.copy2(here / "integration/BackendTests.swift", stage / "Tests/SwmCoreTests")
 shutil.copy2(here / "integration/DeliveryBenchmark.swift", stage / "Tests/SwmLibTests")

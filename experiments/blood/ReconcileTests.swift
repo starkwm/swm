@@ -1,11 +1,5 @@
 import CoreGraphics
 
-let dispositions: [WindowDisposition?] = [
-  nil, .pending, .excluded(.unsupportedSubrole), .excluded(.notMovable), .floating(.notResizable),
-  .floating(.multipleSpaces), .floating(.dialog), .excluded(.minimized), .tiled,
-  .excluded(.nativeFullscreen),
-]
-
 let displays = ["A", "B"]
 let keys = [10, 11, 12].flatMap { space in
   displays.map { TilingLayoutID(spaceID: UInt64(space), displayID: $0) }

@@ -200,12 +200,14 @@ extension EventMachine {
       space = snapshot
     case .setRules(let rules):
       do {
-        try table.load(
+        var replacement = table
+        try replacement.load(
           rules.map { rule in
             let fields = try JSONDecoder().decode(
               [String: String].self, from: JSONEncoder().encode(rule))
             return fields.map { "\($0.key)=\($0.value)" }
           })
+        table = replacement
       } catch {
         unsupported = true
         return

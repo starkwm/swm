@@ -10,11 +10,20 @@ echo 'module CTiler { header "layout.h" export * }' > "$native/module.modulemap"
 python3 stage.py
 args=(--package-path .build/daemon -Xswiftc -I -Xswiftc "$native" -Xlinker "$native/libtiler.a")
 case "${1:-build}" in
-  test) SWM_EXPERIMENTAL_BACKEND=blood swift test "${args[@]}" -Xswiftc -DCHECK_BLOOD ;;
-  bench)
-    export SWM_DELIVERY_BENCH=1
-    SWM_EXPERIMENTAL_BACKEND=swift swift test -c release "${args[@]}" --filter benchmarkBloodDelivery
-    SWM_EXPERIMENTAL_BACKEND=blood swift test -c release "${args[@]}" --skip-build --filter benchmarkBloodDelivery ;;
+  test|bench)
+    if [[ "$1" == bench ]]; then
+      export SWM_DELIVERY_BENCH=1
+      export SWM_DELIVERY_REFERENCE="$PWD/.build/delivery-frames.json"
+      rm -f "$SWM_DELIVERY_REFERENCE"
+      args+=(-c release --filter benchmarkBloodDelivery)
+    else
+      args+=(-Xswiftc -DCHECK_BLOOD)
+    fi
+    for mode in swift blood checked; do
+      echo "Testing $mode"
+      SWM_EXPERIMENTAL_BACKEND="$mode" swift test "${args[@]}"
+      if [[ "$mode" == swift ]]; then args+=(--skip-build); fi
+    done ;;
   build) swift build -c release "${args[@]}" --product swm
          echo "$PWD/.build/daemon/.build/release/swm" ;;
   *) echo 'usage: daemon [build|test|bench]' >&2; exit 2 ;;

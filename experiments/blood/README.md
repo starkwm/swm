@@ -126,7 +126,7 @@ C calls per input. The ABI assumes nonzero Space IDs and trusted input.
 Each snapshot assigns display tokens dynamically and remaps previous window
 assignments before dropping obsolete layouts.
 
-## Optional checked daemon
+## Experimental daemon backends
 
 From the repository root with Python 3 available, run these separately.
 They share the same staging directory.
@@ -139,26 +139,39 @@ experiments/blood/daemon build
 
 The script builds Blood as a static library. It refreshes copies of Sources
 and Tests in `experiments/blood/.build/daemon`, adds the bridge and patches
-the staged Tiling entry point. Staging fails if a hook no longer matches
-exactly once. The normal SwiftPM build is unchanged.
+the staged Tiling entry point and invariant checks. Staging fails if a hook
+no longer matches exactly once. The normal SwiftPM build is unchanged.
 
-The staged binary also defaults to Swift. To try checked delivery on a real
-desktop, first ensure no other swm daemon is running. This uses the normal
-socket, requires the usual permissions and can move windows.
+The staged binary reads `SWM_EXPERIMENTAL_BACKEND` when Tiling starts.
+
+- `swift` (default, including unknown values) uses the production TilingModel.
+- `blood` now runs independently. It creates no TilingModel. The Swift adapter
+  reads Blood timer flags and Space history, decodes layout trees and window
+  assignments, handles query filtering and calls Blood for frame plans.
+  Swift still owns the adapter dictionaries, buffers and platform services.
+  An unsupported rule update returns ignored and preserves existing rules.
+  There is no live Swift state for fallback.
+- `checked` gives the previous phase's checked behaviour. Swift provides
+  queries and timers. The shell executes one set of effects, using Blood's
+  output only when results and effects match under the ordering rule above.
+  A mismatch, unsupported rule or runtime registration failure logs to stderr
+  and switches that instance to Swift for the current and subsequent inputs.
+
+Both Blood modes run in process. A trap or ABI assertion can terminate the
+daemon. Independent mode also requires successful runtime registration.
+To try a mode on a real desktop, first ensure no other swm daemon is running.
+This uses the normal socket, requires the usual permissions and can move windows.
 
 ```sh
-SWM_EXPERIMENTAL_BACKEND=blood experiments/blood/.build/daemon/.build/release/swm start
+SWM_EXPERIMENTAL_BACKEND=checked experiments/blood/.build/daemon/.build/release/swm start
 ```
 
-Swift processes every input and supplies state for queries and timers. The
-checked path also runs the hybrid reducer and returns its effects only when
-the result and effects match Swift under the cancellation ordering rule
-above. The shell executes one set of effects. A mismatch, unsupported rule
-or runtime registration failure logs to stderr and selects Swift for the
-current and all subsequent inputs on that Tiling instance. Both reducers
-share a process, so a trap or failed ABI assertion can still crash it.
-The staged test suite requires Blood to stay active on every shell input.
-Separate tests cover the default path and deliberately trigger fallback.
+`daemon test` runs the staged suite in a separate process for each mode.
+Checked shell updates must never fall back during the suite. A dedicated
+verifier test deliberately triggers fallback. The standalone `run` also
+compares shell queries after 803 inputs across both benchmark traces,
+including active Space history, scheduled timers, frame plans, window status,
+focus cycling, floating swap candidates and master selection.
 
 ## Replay and delivery measurements
 
@@ -178,23 +191,26 @@ gives milliseconds per trace and peak MiB.
 | Mixed (602 inputs) | 3.097 / 7.4 | 1.912 / 7.7 | 5.674 / 8.0 |
 | Screens (201 inputs) | 1.676 / 7.2 | 0.923 / 7.2 | 2.775 / 7.7 |
 
-Only the checked configuration is available as a Blood daemon option. The
-hybrid alone was faster on these traces. Running and comparing both models
+The hybrid replay registers the Blood runtime once per worker. The daemon
+registers it on each input and each Blood plan query. Running and comparing both models
 increased elapsed time on both.
 
 `daemon bench` measures release builds from Tiling.send through asynchronous
 frame delivery until the reconciler is idle. Four fake windows cycle through
 Dwindle, Master and Monocle with animations and the 100 ms settlement delay
 disabled. After 30 warmup changes, it reports the median of seven batches
-of 30 changes. It verifies each delivered frame against the Swift plan
-outside the timer. Scheduling and yielding are included. This test uses
+of 30 changes. Outside the timer it verifies each frame against the active
+plan and compares the complete sequence to the Swift run. Scheduling and
+yielding are included. This test uses
 FakePlatform and a fake application, so it excludes IPC, Accessibility and
 WindowServer latency.
 
-On the same machine Swift took 33.17 µs per change and the checked path
-took 33.18 µs. Both delivered 960 writes including warmup. This short run
-cannot distinguish a difference that small. With the default settlement
-delay in an earlier run, both paths took about 104 ms per change.
+On the same machine all three runs delivered the same 960 frames including
+warmup. Median time per change was 30.76 µs for Swift, 30.27 µs for independent
+Blood and 35.07 µs for checked delivery. The gap between independent Blood
+and Swift is small enough that scheduling noise could explain it. With the
+default settlement delay in an earlier run, Swift and checked delivery both
+took about 104 ms per change.
 
 ## Boundary
 

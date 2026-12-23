@@ -253,3 +253,54 @@ func mixedEvents() -> [TilingInput] {
   }
   return events
 }
+
+// Exercise the same interface used by the staged daemon, including per-call
+// runtime registration, after the standalone ABI tests leave the runtime.
+func checkShellQueries() -> Int {
+  var count = 0
+  for trace in [mixedEvents(), displayChanges()] {
+    var swift = ShellBackend(activeSpaceID: nil, mode: nil)
+    var blood = ShellBackend(activeSpaceID: nil, mode: "blood")
+    requireParity(swift.usesSwiftModel && !blood.usesSwiftModel, "backend selection")
+    for input in trace {
+      count += 1
+      let label = "shell step \(count) \(input)"
+      requireParity(ordered(swift.update(input)) == ordered(blood.update(input)), label)
+      requireParity(
+        swift.scheduledTimers == blood.scheduledTimers && swift.activeSpace == blood.activeSpace
+          && swift.spaceSettings == blood.spaceSettings && swift.defaults == blood.defaults
+          && swift.rules == blood.rules, label + " settings")
+      requireParity(
+        swift.windowLayouts == blood.windowLayouts && swift.layouts == blood.layouts
+          && swift.attemptIDs.sorted() == blood.attemptIDs.sorted(), label + " assignments")
+      for k in swift.layouts.keys.sorted() {
+        var reference = swift
+        requireParity(reference.layoutPlan(for: k) == blood.layoutPlan(for: k), label + " plan")
+        requireParity(
+          swift.layoutState(for: k.spaceID) == blood.layoutState(for: k.spaceID), label + " layout")
+        for direction in [CycleDirection.next, .prev] {
+          requireParity(
+            swift.cycledWindowID(from: nil, in: direction, fallbackSpaceID: k.spaceID)
+              == blood.cycledWindowID(from: nil, in: direction, fallbackSpaceID: k.spaceID),
+            label + " fallback")
+        }
+      }
+      for id in swift.windowLayouts.keys {
+        requireParity(
+          swift.tilingStatus(for: id) == blood.tilingStatus(for: id)
+            && swift.isWindowTiled(id) == blood.isWindowTiled(id)
+            && swift.masterWindowID(inLayoutContaining: id)
+              == blood.masterWindowID(inLayoutContaining: id)
+            && swift.floatingSwapCandidates(for: id) == blood.floatingSwapCandidates(for: id),
+          label + " window \(id)")
+        for direction in [CycleDirection.next, .prev] {
+          requireParity(
+            swift.cycledWindowID(from: id, in: direction, fallbackSpaceID: nil)
+              == blood.cycledWindowID(from: id, in: direction, fallbackSpaceID: nil),
+            label + " cycle \(id)")
+        }
+      }
+    }
+  }
+  return count
+}

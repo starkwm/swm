@@ -10,7 +10,6 @@ guard args.isEmpty || args == ["--bench"] || args == ["--events"] else {
   exit(2)
 }
 precondition(blood_thread_enter() == 0)
-defer { blood_thread_leave() }
 
 func compare(_ f: Fixture) -> Bool {
   var request = Request(f)
@@ -34,4 +33,6 @@ print("Matched \(checkParsing()) parser cases and \(try checkRules()) rule cases
 print("Matched \(try checkReconciliation()) reconciliation snapshots")
 print("Matched \(try checkEvents()) event updates")
 if args == ["--bench"] { benchmark() }
+blood_thread_leave()
+print("Matched \(checkShellQueries()) shell query steps")
 if !args.isEmpty { try benchmarkEvents() }

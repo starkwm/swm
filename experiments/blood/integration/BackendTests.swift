@@ -4,6 +4,19 @@ import Testing
 
 @Suite("Experimental tiling backend")
 struct BackendTests {
+  @Test func shellSelectsOneAuthority() {
+    for mode: String? in [nil, "swift", "unknown", "blood", "checked"] {
+      var model = ShellBackend(activeSpaceID: 10, mode: mode)
+      #expect(model.usesSwiftModel == (mode != "blood"))
+      #expect(model.activeSpace.current == 10)
+      _ = model.update(.activeSpaceChanged(11))
+      #expect(model.activeSpace.current == 11)
+      #expect(model.activeSpace.last == 10)
+      #expect(model.checkedInputs == (mode == "checked" ? 1 : 0))
+      #expect(!model.fellBack)
+    }
+  }
+
   @Test func defaultUsesSwift() {
     var backend = CheckedBackend(activeSpaceID: nil, enabled: false)
     let reference = TilingUpdate(effects: [.readMembership])
